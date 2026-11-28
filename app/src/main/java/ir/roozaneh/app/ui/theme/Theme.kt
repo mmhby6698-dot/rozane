@@ -23,18 +23,18 @@ import androidx.compose.ui.unit.sp
 import androidx.core.view.WindowCompat
 import ir.roozaneh.app.R
 
-/* Brand palette – warmer and more distinctive */
-val Violet = Color(0xFF7C6BF0)
-val VioletDeep = Color(0xFF5A4AD1)
-val VioletSoft = Color(0xFFF0EDFF)
-val Mint = Color(0xFF2ECCB0)
-val Amber = Color(0xFFF4B942)
-val Coral = Color(0xFFE86A6A)
-val Night = Color(0xFF0F0E17)
-val NightSurface = Color(0xFF1A1826)
-val NightElevated = Color(0xFF242232)
-val Fog = Color(0xFFF8F7FC)
-val Ink = Color(0xFF1A1728)
+/* Brand palette – warmer, softer, more distinctive */
+val Violet = Color(0xFF8B7CF6)
+val VioletDeep = Color(0xFF6A5AD4)
+val VioletSoft = Color(0xFFF3F0FF)
+val Mint = Color(0xFF3DDBC0)
+val Amber = Color(0xFFF6C15A)
+val Coral = Color(0xFFEE7A7A)
+val Night = Color(0xFF0E0D15)
+val NightSurface = Color(0xFF191724)
+val NightElevated = Color(0xFF23212F)
+val Fog = Color(0xFFF9F8FD)
+val Ink = Color(0xFF191625)
 
 private val LightColors = lightColorScheme(
     primary = Violet,
@@ -43,44 +43,43 @@ private val LightColors = lightColorScheme(
     onPrimaryContainer = VioletDeep,
     secondary = Mint,
     onSecondary = Color.White,
-    secondaryContainer = Color(0xFFD8F8F1),
-    onSecondaryContainer = Color(0xFF004D3F),
+    secondaryContainer = Color(0xFFD9F9F3),
+    onSecondaryContainer = Color(0xFF004A3C),
     tertiary = Amber,
-    onTertiary = Color(0xFF3D2E00),
+    onTertiary = Color(0xFF3E2F00),
     background = Fog,
     onBackground = Ink,
     surface = Color.White,
     onSurface = Ink,
-    surfaceVariant = Color(0xFFF1EFF8),
-    onSurfaceVariant = Color(0xFF5C5870),
-    outline = Color(0xFFD0CBE0),
+    surfaceVariant = Color(0xFFF2F0F9),
+    onSurfaceVariant = Color(0xFF5A566C),
+    outline = Color(0xFFD2CDE2),
     error = Coral,
     onError = Color.White
 )
 
 private val DarkColors = darkColorScheme(
-    primary = Color(0xFFB5A8FF),
-    onPrimary = Color(0xFF1E1650),
-    primaryContainer = Color(0xFF3F3488),
-    onPrimaryContainer = Color(0xFFE8E3FF),
-    secondary = Color(0xFF5EE0C5),
+    primary = Color(0xFFC0B4FF),
+    onPrimary = Color(0xFF1C1448),
+    primaryContainer = Color(0xFF433A8A),
+    onPrimaryContainer = Color(0xFFEBE7FF),
+    secondary = Color(0xFF6AE8CE),
     onSecondary = Color(0xFF00382E),
-    secondaryContainer = Color(0xFF005544),
-    onSecondaryContainer = Color(0xFFC0F8EA),
-    tertiary = Color(0xFFFFD97A),
-    onTertiary = Color(0xFF3D2E00),
+    secondaryContainer = Color(0xFF005A48),
+    onSecondaryContainer = Color(0xFFC8F9EE),
+    tertiary = Color(0xFFFFE08A),
+    onTertiary = Color(0xFF3E2F00),
     background = Night,
-    onBackground = Color(0xFFF0EEF8),
+    onBackground = Color(0xFFF2F0F9),
     surface = NightSurface,
-    onSurface = Color(0xFFF0EEF8),
+    onSurface = Color(0xFFF2F0F9),
     surfaceVariant = NightElevated,
-    onSurfaceVariant = Color(0xFFB8B2CC),
-    outline = Color(0xFF4A4560),
-    error = Color(0xFFFF9A90),
+    onSurfaceVariant = Color(0xFFC0BACC),
+    outline = Color(0xFF4E4962),
+    error = Color(0xFFFFA8A0),
     onError = Color(0xFF4A0000)
 )
 
-/** Vazirmatn: high quality Persian/Latin typeface bundled in the app (offline). */
 val RoozanehFonts = FontFamily(
     Font(R.font.vazirmatn_regular, FontWeight.Normal),
     Font(R.font.vazirmatn_medium, FontWeight.Medium),

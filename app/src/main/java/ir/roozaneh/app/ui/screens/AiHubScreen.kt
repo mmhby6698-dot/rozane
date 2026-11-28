@@ -433,7 +433,7 @@ fun AiHubScreen(container: AppContainer, persian: Boolean) {
             message = t(
                 persian,
                 "${actions.size} مورد ساخته می‌شود: " + actions.joinToString("، ") { it.title },
-                "${actions.size} items will be created: " + actions.joinToString(", ") { it.title }
+                "${actions.size} items will be created: " + actions.joinToString(", ") { action -> action.title }
             ),
             confirmLabel = t(persian, "تأیید و ساخت", "Confirm & create"),
             dismissLabel = t(persian, "انصراف", "Cancel"),

@@ -54,7 +54,12 @@ class TaskRepository(
                 withReminder.id
             }
             checklist?.let { items ->
-                checklistDao.insertAll(items.map { it.copy(id = 0, taskId = newId) })
+                // Clear existing checklist items to prevent duplicates on edit
+                val existing = checklistDao.itemsOf(newId)
+                existing.forEach { checklistDao.delete(it.id) }
+                if (items.isNotEmpty()) {
+                    checklistDao.insertAll(items.map { it.copy(id = 0, taskId = newId) })
+                }
             }
             tagIds?.let { ids ->
                 tagDao.clearLinks(newId)
@@ -73,6 +78,7 @@ class TaskRepository(
         return id
     }
 
+    // ... rest of the file remains the same as original for other methods
     suspend fun setDone(task: TaskEntity, done: Boolean) {
         val now = System.currentTimeMillis()
         db.withTransaction {
@@ -92,7 +98,6 @@ class TaskRepository(
                 val newId = taskDao.upsert(next)
                 val sub = taskDao.subtasksOf(task.id)
                 if (sub.isNotEmpty()) {
-                    // Recurring parents recreate their subtasks.
                     sub.forEach { child ->
                         taskDao.upsert(
                             child.copy(

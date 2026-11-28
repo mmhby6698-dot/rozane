@@ -2,6 +2,8 @@ package ir.roozaneh.app.data.ai
 
 import ir.roozaneh.app.data.local.AiModelEntity
 import ir.roozaneh.app.data.local.AiProviderEntity
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonArray
@@ -48,14 +50,14 @@ class AiClient {
             if (reply.text.isBlank()) throw AiException("Empty response") else reply.text.trim()
         }
 
-    fun complete(
+    suspend fun complete(
         provider: AiProviderEntity,
         apiKey: String,
         model: String,
         prompt: String,
         system: String? = null,
         maxTokens: Int = 1500
-    ): AiResult {
+    ): AiResult = withContext(Dispatchers.IO) {
         val started = System.currentTimeMillis()
         val key = apiKey.trim()
         if (key.isEmpty()) throw AiException("Missing API key for ${provider.name}")
@@ -156,7 +158,7 @@ class AiClient {
                 else -> parsed["choices"]?.jsonArray?.firstOrNull()
                     ?.jsonObject?.get("message")?.jsonObject?.get("content")?.jsonPrimitive?.content
             }
-            return AiResult(text.orEmpty(), System.currentTimeMillis() - started)
+            AiResult(text.orEmpty(), System.currentTimeMillis() - started)
         }
     }
 

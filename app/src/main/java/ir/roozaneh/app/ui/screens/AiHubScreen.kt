@@ -77,6 +77,7 @@ fun AiHubScreen(container: AppContainer, persian: Boolean) {
     val logs by vm.logs.collectAsStateWithLifecycle()
     val usage by vm.usage.collectAsStateWithLifecycle()
     val state by vm.state.collectAsStateWithLifecycle()
+    val plan = state.plan
 
     var showForm by remember { mutableStateOf(false) }
     var prompt by remember { mutableStateOf("") }
@@ -86,7 +87,6 @@ fun AiHubScreen(container: AppContainer, persian: Boolean) {
     var deleteTarget by remember { mutableStateOf<Long?>(null) }
 
     val applyActions: () -> Unit = {
-        val plan = state.plan
         if (plan != null) {
             val actions = plan.actions.filterIndexed { index, _ -> index in selectedActions }
             vm.applyPlan(actions) {

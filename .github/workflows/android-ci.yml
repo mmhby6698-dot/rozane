@@ -10,6 +10,7 @@ on:
     branches:
       - main
       - "repair/**"
+      - "security/**"
   workflow_dispatch:
 
 permissions:

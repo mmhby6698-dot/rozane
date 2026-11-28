@@ -32,6 +32,9 @@ data class BackupTask(
     val recurrence: Int = 0,
     val archived: Boolean = false,
     val createdAt: Long = 0,
+    val completedAt: Long? = null,
+    val estimateMinutes: Int? = null,
+    val sortOrder: Int = 0,
     val tags: List<String> = emptyList(),
     val checklist: List<BackupChecklist> = emptyList()
 )
@@ -109,13 +112,13 @@ class BackupRepository(
         val tags = db.tagDao().getAll()
         tasks.forEach { task ->
             checklist[task.id] = db.checklistDao().itemsOf(task.id)
-                .map { BackupChecklist(it.text, it.done) }
+                .map { BackupChecklist(it.text, it.done, it.sortOrder) }
             val ids = db.tagDao().tagIdsOf(task.id).toSet()
             tagsByTask[task.id] = tags.filter { it.id in ids }.map { it.name }
         }
         val backup = BackupFile(
             projects = projects.map {
-                BackupProject(it.id, it.name, it.description, it.color, it.archived)
+                BackupProject(it.id, it.name, it.description, it.color, it.archived, it.icon, it.sortOrder)
             },
             tasks = tasks.map { t ->
                 BackupTask(
@@ -140,7 +143,7 @@ class BackupRepository(
                 BackupHabit(
                     id = h.id, name = h.name, description = h.description, color = h.color,
                     daysMask = h.daysMask, targetPerDay = h.targetPerDay,
-                    reminderMinutes = h.reminderMinutes, archived = h.archived,
+                    reminderMinutes = h.reminderMinutes, archived = h.archived, icon = h.icon,
                     logs = logs.filter { it.habitId == h.id }.map { BackupHabitLog(it.epochDay, it.count) }
                 )
             },
@@ -205,7 +208,7 @@ class BackupRepository(
                 taskMap[t.id] = newId
                 t.checklist.forEach { c ->
                     db.checklistDao().upsert(
-                        ChecklistItemEntity(taskId = newId, text = c.text, done = c.done)
+                        ChecklistItemEntity(taskId = newId, text = c.text, done = c.done, sortOrder = c.sortOrder)
                     )
                 }
                 t.tags.forEach { name ->

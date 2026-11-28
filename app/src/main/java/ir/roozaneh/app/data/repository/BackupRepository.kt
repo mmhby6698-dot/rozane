@@ -135,6 +135,9 @@ class BackupRepository(
                     recurrence = t.recurrence,
                     archived = t.archived,
                     createdAt = t.createdAt,
+                    completedAt = t.completedAt,
+                    estimateMinutes = t.estimateMinutes,
+                    sortOrder = t.sortOrder,
                     tags = tagsByTask[t.id].orEmpty(),
                     checklist = checklist[t.id].orEmpty()
                 )
@@ -177,7 +180,9 @@ class BackupRepository(
                         name = p.name,
                         description = p.description,
                         color = p.color,
-                        archived = p.archived
+                        archived = p.archived,
+                        icon = p.icon,
+                        sortOrder = p.sortOrder
                     )
                 )
                 projectMap[p.id] = newId
@@ -186,8 +191,8 @@ class BackupRepository(
 
             val existingTags = db.tagDao().getAll().associateBy { it.name.lowercase() }.toMutableMap()
             val taskMap = mutableMapOf<Long, Long>()
-            // Parents before children.
-            val ordered = parsed.tasks.sortedBy { if (it.parentRef == null) 0 else 1 }
+            // Topological ordering preserves arbitrary-depth task trees and rejects broken references.
+            val ordered = orderTasksByParent(parsed.tasks)
             ordered.forEach { t ->
                 val newId = db.taskDao().upsert(
                     TaskEntity(
@@ -202,7 +207,10 @@ class BackupRepository(
                         remindAt = t.remindAt,
                         recurrence = t.recurrence,
                         archived = t.archived,
-                        createdAt = if (t.createdAt > 0) t.createdAt else System.currentTimeMillis()
+                        createdAt = if (t.createdAt > 0) t.createdAt else System.currentTimeMillis(),
+                        completedAt = t.completedAt,
+                        estimateMinutes = t.estimateMinutes,
+                        sortOrder = t.sortOrder
                     )
                 )
                 taskMap[t.id] = newId
@@ -268,6 +276,31 @@ class BackupRepository(
     fun read(uri: Uri): String =
         context.contentResolver.openInputStream(uri)?.use { it.readBytes().toString(Charsets.UTF_8) }
             ?: throw IllegalStateException("Cannot read the selected file")
+
+    private fun orderTasksByParent(tasks: List<BackupTask>): List<BackupTask> {
+        require(tasks.map { it.id }.toSet().size == tasks.size) { "Backup contains duplicate task IDs" }
+        val byId = tasks.associateBy { it.id }
+        tasks.forEach { task ->
+            task.parentRef?.let { parent ->
+                require(parent != task.id && byId.containsKey(parent)) {
+                    "Backup contains a missing or invalid parent reference for task ${task.id}"
+                }
+            }
+        }
+        val remaining = tasks.associateBy { it.id }.toMutableMap()
+        val ordered = mutableListOf<BackupTask>()
+        val added = mutableSetOf<Long>()
+        while (remaining.isNotEmpty()) {
+            val ready = remaining.values.filter { it.parentRef == null || it.parentRef in added }
+            require(ready.isNotEmpty()) { "Backup contains a cyclic task hierarchy" }
+            ready.forEach { task ->
+                ordered += task
+                added += task.id
+                remaining.remove(task.id)
+            }
+        }
+        return ordered
+    }
 
     private fun sha256(value: String): String {
         val digest = MessageDigest.getInstance("SHA-256").digest(value.toByteArray())

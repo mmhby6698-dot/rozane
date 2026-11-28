@@ -54,6 +54,8 @@ class TaskRepository(
                 withReminder.id
             }
             checklist?.let { items ->
+                // Replace, rather than append, checklist rows when editing an existing task.
+                checklistDao.deleteForTask(newId)
                 checklistDao.insertAll(items.map { it.copy(id = 0, taskId = newId) })
             }
             tagIds?.let { ids ->

@@ -71,7 +71,7 @@ class ReminderReceiver : BroadcastReceiver() {
         if (isHabit) {
             val minutes = intent.getIntExtra(ReminderScheduler.EXTRA_MINUTES, -1)
             if (minutes >= 0) {
-                ReminderScheduler(context).scheduleHabit(id, title, minutes)
+                ReminderScheduler(context).scheduleHabit(id.toLong(), title, minutes)
             }
         }
     }

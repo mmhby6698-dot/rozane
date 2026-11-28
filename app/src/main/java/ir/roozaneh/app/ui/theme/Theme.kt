@@ -2,7 +2,6 @@ package ir.roozaneh.app.ui.theme
 
 import android.app.Activity
 import android.os.Build
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
@@ -24,18 +23,18 @@ import androidx.compose.ui.unit.sp
 import androidx.core.view.WindowCompat
 import ir.roozaneh.app.R
 
-/* Brand palette */
-val Violet = Color(0xFF6C5CE7)
-val VioletDeep = Color(0xFF4B3FC4)
-val VioletSoft = Color(0xFFEDEAFF)
-val Mint = Color(0xFF00B894)
-val Amber = Color(0xFFF6B93B)
-val Coral = Color(0xFFE05C5C)
-val Night = Color(0xFF12101C)
-val NightSurface = Color(0xFF1C1A2B)
-val NightElevated = Color(0xFF262338)
-val Fog = Color(0xFFF7F6FC)
-val Ink = Color(0xFF1B1830)
+/* Brand palette – warmer and more distinctive */
+val Violet = Color(0xFF7C6BF0)
+val VioletDeep = Color(0xFF5A4AD1)
+val VioletSoft = Color(0xFFF0EDFF)
+val Mint = Color(0xFF2ECCB0)
+val Amber = Color(0xFFF4B942)
+val Coral = Color(0xFFE86A6A)
+val Night = Color(0xFF0F0E17)
+val NightSurface = Color(0xFF1A1826)
+val NightElevated = Color(0xFF242232)
+val Fog = Color(0xFFF8F7FC)
+val Ink = Color(0xFF1A1728)
 
 private val LightColors = lightColorScheme(
     primary = Violet,
@@ -44,40 +43,40 @@ private val LightColors = lightColorScheme(
     onPrimaryContainer = VioletDeep,
     secondary = Mint,
     onSecondary = Color.White,
-    secondaryContainer = Color(0xFFD9F7EF),
-    onSecondaryContainer = Color(0xFF00513F),
+    secondaryContainer = Color(0xFFD8F8F1),
+    onSecondaryContainer = Color(0xFF004D3F),
     tertiary = Amber,
-    onTertiary = Color(0xFF3B2A00),
+    onTertiary = Color(0xFF3D2E00),
     background = Fog,
     onBackground = Ink,
     surface = Color.White,
     onSurface = Ink,
-    surfaceVariant = Color(0xFFEFEDF7),
-    onSurfaceVariant = Color(0xFF5F5B75),
-    outline = Color(0xFFC9C4DC),
+    surfaceVariant = Color(0xFFF1EFF8),
+    onSurfaceVariant = Color(0xFF5C5870),
+    outline = Color(0xFFD0CBE0),
     error = Coral,
     onError = Color.White
 )
 
 private val DarkColors = darkColorScheme(
-    primary = Color(0xFFA79BFF),
-    onPrimary = Color(0xFF231A5C),
-    primaryContainer = Color(0xFF3A2E8C),
-    onPrimaryContainer = Color(0xFFE3DEFF),
-    secondary = Color(0xFF55D6BE),
+    primary = Color(0xFFB5A8FF),
+    onPrimary = Color(0xFF1E1650),
+    primaryContainer = Color(0xFF3F3488),
+    onPrimaryContainer = Color(0xFFE8E3FF),
+    secondary = Color(0xFF5EE0C5),
     onSecondary = Color(0xFF00382E),
-    secondaryContainer = Color(0xFF005142),
-    onSecondaryContainer = Color(0xFFB8F5E3),
-    tertiary = Color(0xFFFFD166),
-    onTertiary = Color(0xFF3B2A00),
+    secondaryContainer = Color(0xFF005544),
+    onSecondaryContainer = Color(0xFFC0F8EA),
+    tertiary = Color(0xFFFFD97A),
+    onTertiary = Color(0xFF3D2E00),
     background = Night,
-    onBackground = Color(0xFFEDEAFB),
+    onBackground = Color(0xFFF0EEF8),
     surface = NightSurface,
-    onSurface = Color(0xFFEDEAFB),
+    onSurface = Color(0xFFF0EEF8),
     surfaceVariant = NightElevated,
-    onSurfaceVariant = Color(0xFFB0AACB),
-    outline = Color(0xFF443F5C),
-    error = Color(0xFFFF8A80),
+    onSurfaceVariant = Color(0xFFB8B2CC),
+    outline = Color(0xFF4A4560),
+    error = Color(0xFFFF9A90),
     onError = Color(0xFF4A0000)
 )
 
@@ -91,18 +90,18 @@ val RoozanehFonts = FontFamily(
 )
 
 val RoozanehTypography = Typography(
-    displaySmall = TextStyle(fontFamily = FontFamily.Default, fontWeight = FontWeight.Bold, fontSize = 30.sp, lineHeight = 40.sp),
-    headlineMedium = TextStyle(fontFamily = FontFamily.Default, fontWeight = FontWeight.Bold, fontSize = 24.sp, lineHeight = 34.sp),
-    headlineSmall = TextStyle(fontFamily = FontFamily.Default, fontWeight = FontWeight.SemiBold, fontSize = 20.sp, lineHeight = 30.sp),
-    titleLarge = TextStyle(fontFamily = FontFamily.Default, fontWeight = FontWeight.SemiBold, fontSize = 18.sp, lineHeight = 28.sp),
-    titleMedium = TextStyle(fontFamily = FontFamily.Default, fontWeight = FontWeight.SemiBold, fontSize = 16.sp, lineHeight = 24.sp),
-    titleSmall = TextStyle(fontFamily = FontFamily.Default, fontWeight = FontWeight.Medium, fontSize = 14.sp, lineHeight = 22.sp),
-    bodyLarge = TextStyle(fontFamily = FontFamily.Default, fontSize = 16.sp, lineHeight = 26.sp),
-    bodyMedium = TextStyle(fontFamily = FontFamily.Default, fontSize = 14.sp, lineHeight = 24.sp),
-    bodySmall = TextStyle(fontFamily = FontFamily.Default, fontSize = 12.sp, lineHeight = 18.sp),
-    labelLarge = TextStyle(fontFamily = FontFamily.Default, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, lineHeight = 20.sp),
-    labelMedium = TextStyle(fontFamily = FontFamily.Default, fontWeight = FontWeight.Medium, fontSize = 12.sp, lineHeight = 16.sp),
-    labelSmall = TextStyle(fontFamily = FontFamily.Default, fontSize = 11.sp, lineHeight = 14.sp)
+    displaySmall = TextStyle(fontFamily = RoozanehFonts, fontWeight = FontWeight.Bold, fontSize = 30.sp, lineHeight = 40.sp),
+    headlineMedium = TextStyle(fontFamily = RoozanehFonts, fontWeight = FontWeight.Bold, fontSize = 24.sp, lineHeight = 34.sp),
+    headlineSmall = TextStyle(fontFamily = RoozanehFonts, fontWeight = FontWeight.SemiBold, fontSize = 20.sp, lineHeight = 30.sp),
+    titleLarge = TextStyle(fontFamily = RoozanehFonts, fontWeight = FontWeight.SemiBold, fontSize = 18.sp, lineHeight = 28.sp),
+    titleMedium = TextStyle(fontFamily = RoozanehFonts, fontWeight = FontWeight.SemiBold, fontSize = 16.sp, lineHeight = 24.sp),
+    titleSmall = TextStyle(fontFamily = RoozanehFonts, fontWeight = FontWeight.Medium, fontSize = 14.sp, lineHeight = 22.sp),
+    bodyLarge = TextStyle(fontFamily = RoozanehFonts, fontSize = 16.sp, lineHeight = 26.sp),
+    bodyMedium = TextStyle(fontFamily = RoozanehFonts, fontSize = 14.sp, lineHeight = 24.sp),
+    bodySmall = TextStyle(fontFamily = RoozanehFonts, fontSize = 12.sp, lineHeight = 18.sp),
+    labelLarge = TextStyle(fontFamily = RoozanehFonts, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, lineHeight = 20.sp),
+    labelMedium = TextStyle(fontFamily = RoozanehFonts, fontWeight = FontWeight.Medium, fontSize = 12.sp, lineHeight = 16.sp),
+    labelSmall = TextStyle(fontFamily = RoozanehFonts, fontSize = 11.sp, lineHeight = 14.sp)
 )
 
 @Composable

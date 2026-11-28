@@ -121,6 +121,9 @@ interface ChecklistDao {
     @Query("DELETE FROM checklist_items WHERE id = :id")
     suspend fun delete(id: Long)
 
+    @Query("DELETE FROM checklist_items WHERE taskId = :taskId")
+    suspend fun deleteForTask(taskId: Long)
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertAll(items: List<ChecklistItemEntity>)
 }

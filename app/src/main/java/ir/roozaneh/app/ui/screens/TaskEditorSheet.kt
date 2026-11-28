@@ -1,0 +1,497 @@
+package ir.roozaneh.app.ui.screens
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.draw.clip
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.outlined.CalendarMonth
+import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material.icons.outlined.NotificationsActive
+import androidx.compose.material.icons.outlined.Repeat
+import androidx.compose.material.icons.outlined.Schedule
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.AssistChip
+import androidx.compose.material3.Button
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TimePicker
+import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.material3.rememberTimePickerState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import ir.roozaneh.app.core.AppContainer
+import ir.roozaneh.app.core.AppSettings
+import ir.roozaneh.app.core.DateFormatting
+import ir.roozaneh.app.core.Jalali
+import ir.roozaneh.app.data.local.ChecklistItemEntity
+import ir.roozaneh.app.ui.components.ConfirmDialog
+import ir.roozaneh.app.ui.components.SectionTitle
+import ir.roozaneh.app.ui.components.priorityColor
+import ir.roozaneh.app.ui.components.priorityLabel
+import ir.roozaneh.app.ui.components.t
+import ir.roozaneh.app.ui.vm.TaskEditorViewModel
+import ir.roozaneh.app.ui.vm.containerViewModel
+import java.time.LocalDate
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun TaskEditorSheet(
+    container: AppContainer,
+    taskId: Long,
+    presetDay: Long?,
+    settings: AppSettings,
+    persian: Boolean,
+    onDismiss: () -> Unit,
+    onSaved: (Long) -> Unit,
+    presetProjectId: Long? = null
+) {
+    val vm = containerViewModel(container, key = "editor-$taskId-${presetDay ?: 0}-${presetProjectId ?: 0}") {
+        TaskEditorViewModel(it, taskId, presetDay, presetProjectId)
+    }
+    val state by vm.state.collectAsStateWithLifecycle()
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    var showDate by remember { mutableStateOf(false) }
+    var showTime by remember { mutableStateOf(false) }
+    var showDelete by remember { mutableStateOf(false) }
+    var checklistDraft by remember { mutableStateOf("") }
+    var subtaskDraft by remember { mutableStateOf("") }
+
+    LaunchedEffect(state.saved) {
+        if (state.saved) onSaved(state.id)
+    }
+
+    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 20.dp)
+                .padding(bottom = 32.dp)
+                .imePadding(),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                Text(
+                    text = if (taskId == 0L) t(persian, "کار جدید", "New task")
+                    else t(persian, "ویرایش کار", "Edit task"),
+                    style = MaterialTheme.typography.titleLarge,
+                    modifier = Modifier.weight(1f)
+                )
+                if (taskId != 0L) {
+                    IconButton(onClick = { showDelete = true }) {
+                        Icon(Icons.Outlined.Delete, contentDescription = null, tint = MaterialTheme.colorScheme.error)
+                    }
+                }
+                IconButton(onClick = onDismiss) {
+                    Icon(Icons.Outlined.Close, contentDescription = null)
+                }
+            }
+
+            OutlinedTextField(
+                value = state.title,
+                onValueChange = vm::setTitle,
+                label = { Text(t(persian, "عنوان", "Title")) },
+                modifier = Modifier.fillMaxWidth(),
+                singleLine = true,
+                shape = RoundedCornerShape(14.dp)
+            )
+            OutlinedTextField(
+                value = state.notes,
+                onValueChange = vm::setNotes,
+                label = { Text(t(persian, "توضیحات", "Notes")) },
+                modifier = Modifier.fillMaxWidth(),
+                minLines = 2,
+                shape = RoundedCornerShape(14.dp)
+            )
+
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedButton(onClick = { showDate = true }, modifier = Modifier.weight(1f)) {
+                    Icon(Icons.Outlined.CalendarMonth, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text(
+                        state.dueDate?.let { DateFormatting.full(it, persian, settings.calendarJalali) }
+                            ?: t(persian, "بدون تاریخ", "No date"),
+                        maxLines = 1
+                    )
+                }
+                OutlinedButton(
+                    onClick = { showTime = true },
+                    enabled = state.dueDate != null
+                ) {
+                    Icon(Icons.Outlined.Schedule, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text(state.dueMinutes?.let { DateFormatting.time(it, persian) } ?: "--:--")
+                }
+            }
+
+            ProjectPicker(
+                projects = state.projects.map { it.id to it.name },
+                selectedId = state.projectId,
+                persian = persian,
+                onSelect = vm::setProject
+            )
+
+            SectionTitle(t(persian, "اولویت", "Priority"))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                listOf(0, 1, 2, 3).forEach { p ->
+                    FilterChip(
+                        selected = state.priority == p,
+                        onClick = { vm.setPriority(p) },
+                        label = { Text(priorityLabel(p, persian), style = MaterialTheme.typography.labelMedium) },
+                        leadingIcon = {
+                            androidx.compose.foundation.layout.Box(
+                                Modifier
+                                    .size(8.dp)
+                                    .clip(androidx.compose.foundation.shape.CircleShape)
+                                    .background(priorityColor(p))
+                            )
+                        }
+                    )
+                }
+            }
+
+            Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                Icon(Icons.Outlined.NotificationsActive, contentDescription = null)
+                Spacer(Modifier.width(10.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(t(persian, "یادآوری", "Reminder"), style = MaterialTheme.typography.bodyLarge)
+                    Text(
+                        t(
+                            persian,
+                            "در تاریخ و ساعت مقرر اعلان می‌شود",
+                            "Notifies you at the due date and time"
+                        ),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                Switch(
+                    checked = state.reminderEnabled,
+                    onCheckedChange = vm::setReminder,
+                    enabled = state.dueDate != null
+                )
+            }
+
+            RecurrenceRow(
+                value = state.recurrence,
+                persian = persian,
+                onSelect = vm::setRecurrence
+            )
+
+            SectionTitle(t(persian, "چک‌لیست", "Checklist"))
+            state.checklist.forEach { item ->
+                Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                    Checkbox(checked = item.done, onCheckedChange = { vm.toggleChecklist(item) })
+                    Text(
+                        item.text,
+                        style = MaterialTheme.typography.bodyMedium,
+                        modifier = Modifier.weight(1f)
+                    )
+                    IconButton(onClick = { vm.removeChecklist(item) }) {
+                        Icon(Icons.Outlined.Close, contentDescription = null, modifier = Modifier.size(18.dp))
+                    }
+                }
+            }
+            Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                OutlinedTextField(
+                    value = checklistDraft,
+                    onValueChange = { checklistDraft = it },
+                    label = { Text(t(persian, "افزودن مورد", "Add item")) },
+                    modifier = Modifier.weight(1f),
+                    singleLine = true,
+                    shape = RoundedCornerShape(12.dp)
+                )
+                IconButton(
+                    onClick = {
+                        vm.addChecklist(checklistDraft)
+                        checklistDraft = ""
+                    },
+                    enabled = checklistDraft.isNotBlank()
+                ) {
+                    Icon(Icons.Filled.Add, contentDescription = null)
+                }
+            }
+
+            if (taskId != 0L) {
+                SectionTitle(t(persian, "زیرکارها", "Subtasks"))
+                state.subtasks.forEach { sub ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
+                    ) {
+                        Text("•", color = MaterialTheme.colorScheme.primary)
+                        Spacer(Modifier.width(8.dp))
+                        Text(sub.title, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+                        Text(
+                            if (sub.status == 1) "✓" else "",
+                            color = MaterialTheme.colorScheme.secondary
+                        )
+                    }
+                }
+                Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                    OutlinedTextField(
+                        value = subtaskDraft,
+                        onValueChange = { subtaskDraft = it },
+                        label = { Text(t(persian, "افزودن زیرکار", "Add subtask")) },
+                        modifier = Modifier.weight(1f),
+                        singleLine = true,
+                        shape = RoundedCornerShape(12.dp)
+                    )
+                    IconButton(
+                        onClick = {
+                            vm.addSubtask(subtaskDraft)
+                            subtaskDraft = ""
+                        },
+                        enabled = subtaskDraft.isNotBlank()
+                    ) {
+                        Icon(Icons.Filled.Add, contentDescription = null)
+                    }
+                }
+            }
+
+            Spacer(Modifier.height(4.dp))
+            Button(
+                onClick = vm::save,
+                enabled = state.title.isNotBlank(),
+                modifier = Modifier.fillMaxWidth().height(50.dp),
+                shape = RoundedCornerShape(16.dp)
+            ) {
+                Text(t(persian, "ذخیره", "Save"))
+            }
+        }
+    }
+
+    if (showDate) {
+        TaskDateDialog(
+            currentDay = state.dueDate,
+            jalali = settings.calendarJalali,
+            persian = persian,
+            onDismiss = { showDate = false },
+            onPick = { day ->
+                vm.setDueDate(day)
+                showDate = false
+            }
+        )
+    }
+
+    if (showTime) {
+        val initial = state.dueMinutes ?: (9 * 60)
+        val pickerState = rememberTimePickerState(
+            initialHour = initial / 60,
+            initialMinute = initial % 60,
+            is24Hour = true
+        )
+        AlertDialog(
+            onDismissRequest = { showTime = false },
+            title = { Text(t(persian, "ساعت یادآوری", "Reminder time")) },
+            text = { TimePicker(state = pickerState) },
+            confirmButton = {
+                TextButton(onClick = {
+                    vm.setTime(pickerState.hour * 60 + pickerState.minute)
+                    showTime = false
+                }) { Text(t(persian, "تأیید", "OK")) }
+            },
+            dismissButton = {
+                TextButton(onClick = { showTime = false }) { Text(t(persian, "انصراف", "Cancel")) }
+            }
+        )
+    }
+
+    if (showDelete) {
+        ConfirmDialog(
+            title = t(persian, "حذف کار", "Delete task"),
+            message = t(persian, "این کار و زیرکارهای آن حذف می‌شوند. ادامه می‌دهی؟", "This task and its subtasks will be deleted. Continue?"),
+            confirmLabel = t(persian, "حذف", "Delete"),
+            dismissLabel = t(persian, "انصراف", "Cancel"),
+            onConfirm = vm::delete,
+            onDismiss = { showDelete = false }
+        )
+    }
+}
+
+@Composable
+private fun ProjectPicker(
+    projects: List<Pair<Long, String>>,
+    selectedId: Long?,
+    persian: Boolean,
+    onSelect: (Long?) -> Unit
+) {
+    var expanded by remember { mutableStateOf(false) }
+    val selectedName = projects.firstOrNull { it.first == selectedId }?.second
+    androidx.compose.foundation.layout.Box {
+        OutlinedButton(onClick = { expanded = true }, modifier = Modifier.fillMaxWidth()) {
+            Text(
+                selectedName ?: t(persian, "بدون پروژه", "No project"),
+                maxLines = 1
+            )
+        }
+        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+            DropdownMenuItem(
+                text = { Text(t(persian, "بدون پروژه", "No project")) },
+                onClick = {
+                    onSelect(null)
+                    expanded = false
+                }
+            )
+            projects.forEach { (id, name) ->
+                DropdownMenuItem(
+                    text = { Text(name) },
+                    onClick = {
+                        onSelect(id)
+                        expanded = false
+                    }
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun RecurrenceRow(value: Int, persian: Boolean, onSelect: (Int) -> Unit) {
+    var expanded by remember { mutableStateOf(false) }
+    val labels = listOf(
+        t(persian, "بدون تکرار", "No repeat"),
+        t(persian, "روزانه", "Daily"),
+        t(persian, "هفتگی", "Weekly"),
+        t(persian, "ماهانه", "Monthly"),
+        t(persian, "سالانه", "Yearly")
+    )
+    Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+        Icon(Icons.Outlined.Repeat, contentDescription = null)
+        Spacer(Modifier.width(10.dp))
+        Text(t(persian, "تکرار", "Repeat"), modifier = Modifier.weight(1f))
+        androidx.compose.foundation.layout.Box {
+            AssistChip(
+                onClick = { expanded = true },
+                label = { Text(labels.getOrElse(value) { labels[0] }) }
+            )
+            DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+                labels.forEachIndexed { index, label ->
+                    DropdownMenuItem(
+                        text = { Text(label) },
+                        onClick = {
+                            onSelect(index)
+                            expanded = false
+                        }
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun TaskDateDialog(
+    currentDay: Long?,
+    jalali: Boolean,
+    persian: Boolean,
+    onDismiss: () -> Unit,
+    onPick: (Long?) -> Unit
+) {
+    val today = LocalDate.now().toEpochDay()
+    val base = currentDay ?: today
+    val baseDate = LocalDate.ofEpochDay(base)
+    val j = Jalali.toJalali(baseDate.year, baseDate.monthValue, baseDate.dayOfMonth)
+
+    var year by remember { mutableStateOf((if (jalali) j[0] else baseDate.year).toString()) }
+    var month by remember { mutableStateOf((if (jalali) j[1] else baseDate.monthValue).toString()) }
+    var day by remember { mutableStateOf((if (jalali) j[2] else baseDate.dayOfMonth).toString()) }
+    var error by remember { mutableStateOf<String?>(null) }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = {
+            Text(t(persian, "انتخاب تاریخ", "Pick a date"))
+        },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text(
+                    text = t(
+                        persian,
+                        if (jalali) "تاریخ شمسی" else "تاریخ میلادی",
+                        if (jalali) "Jalali date" else "Gregorian date"
+                    ),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(
+                        value = year, onValueChange = { year = it.filter(Char::isDigit) },
+                        label = { Text(t(persian, "سال", "Year")) },
+                        modifier = Modifier.weight(1.2f), singleLine = true
+                    )
+                    OutlinedTextField(
+                        value = month, onValueChange = { month = it.filter(Char::isDigit) },
+                        label = { Text(t(persian, "ماه", "Month")) },
+                        modifier = Modifier.weight(1f), singleLine = true
+                    )
+                    OutlinedTextField(
+                        value = day, onValueChange = { day = it.filter(Char::isDigit) },
+                        label = { Text(t(persian, "روز", "Day")) },
+                        modifier = Modifier.weight(1f), singleLine = true
+                    )
+                }
+                error?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    AssistChip(onClick = { onPick(today) }, label = { Text(t(persian, "امروز", "Today")) })
+                    AssistChip(onClick = { onPick(today + 1) }, label = { Text(t(persian, "فردا", "Tomorrow")) })
+                    AssistChip(onClick = { onPick(today + 7) }, label = { Text(t(persian, "+۱ هفته", "+1 week")) })
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = {
+                runCatching {
+                    val y = year.toInt()
+                    val m = month.toInt()
+                    val d = day.toInt()
+                    if (jalali) {
+                        require(m in 1..12 && d in 1..Jalali.monthLength(y, m))
+                        Jalali.toEpochDay(y, m, d)
+                    } else {
+                        LocalDate.of(y, m, d).toEpochDay()
+                    }
+                }.onSuccess(onPick).onFailure {
+                    error = t(persian, "تاریخ نامعتبر است", "Invalid date")
+                }
+            }) { Text(t(persian, "تأیید", "OK")) }
+        },
+        dismissButton = {
+            Row {
+                TextButton(onClick = { onPick(null) }) { Text(t(persian, "حذف تاریخ", "Clear")) }
+                TextButton(onClick = onDismiss) { Text(t(persian, "انصراف", "Cancel")) }
+            }
+        }
+    )
+}

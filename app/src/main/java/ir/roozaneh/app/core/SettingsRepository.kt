@@ -1,0 +1,98 @@
+package ir.roozaneh.app.core
+
+import android.content.Context
+import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.booleanPreferencesKey
+import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.intPreferencesKey
+import androidx.datastore.preferences.core.longPreferencesKey
+import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.preferencesDataStore
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.map
+
+private val Context.settingsDataStore: DataStore<Preferences> by preferencesDataStore(name = "roozaneh_settings")
+
+data class AppSettings(
+    val language: String = "fa",             // fa | en | system
+    val theme: String = "system",            // system | light | dark
+    val calendarJalali: Boolean = true,
+    val dynamicColor: Boolean = false,
+    val notificationsEnabled: Boolean = true,
+    val dailyDigestEnabled: Boolean = false,
+    val dailyDigestMinutes: Int = 8 * 60,
+    val defaultProviderId: Long? = null,
+    val defaultModelId: Long? = null,
+    val aiConfirmBeforeApply: Boolean = true,
+    val pinEnabled: Boolean = false,
+    val biometricEnabled: Boolean = false,
+    val lastBackupAt: Long = 0,
+    val seeded: Boolean = false,
+    val onboardingDone: Boolean = false
+)
+
+class SettingsRepository(private val context: Context) {
+
+    private object Keys {
+        val language = stringPreferencesKey("language")
+        val theme = stringPreferencesKey("theme")
+        val calendar = booleanPreferencesKey("calendar_jalali")
+        val dynamic = booleanPreferencesKey("dynamic_color")
+        val notifications = booleanPreferencesKey("notifications_enabled")
+        val digest = booleanPreferencesKey("digest_enabled")
+        val digestMinutes = intPreferencesKey("digest_minutes")
+        val provider = longPreferencesKey("default_provider")
+        val model = longPreferencesKey("default_model")
+        val confirm = booleanPreferencesKey("ai_confirm")
+        val pin = booleanPreferencesKey("pin_enabled")
+        val biometric = booleanPreferencesKey("biometric")
+        val lastBackup = longPreferencesKey("last_backup")
+        val seeded = booleanPreferencesKey("seeded")
+        val onboarding = booleanPreferencesKey("onboarding")
+    }
+
+    val settings: Flow<AppSettings> = context.settingsDataStore.data.map { p ->
+        AppSettings(
+            language = p[Keys.language] ?: "fa",
+            theme = p[Keys.theme] ?: "system",
+            calendarJalali = p[Keys.calendar] ?: true,
+            dynamicColor = p[Keys.dynamic] ?: false,
+            notificationsEnabled = p[Keys.notifications] ?: true,
+            dailyDigestEnabled = p[Keys.digest] ?: false,
+            dailyDigestMinutes = p[Keys.digestMinutes] ?: 8 * 60,
+            defaultProviderId = p[Keys.provider],
+            defaultModelId = p[Keys.model],
+            aiConfirmBeforeApply = p[Keys.confirm] ?: true,
+            pinEnabled = p[Keys.pin] ?: false,
+            biometricEnabled = p[Keys.biometric] ?: false,
+            lastBackupAt = p[Keys.lastBackup] ?: 0,
+            seeded = p[Keys.seeded] ?: false,
+            onboardingDone = p[Keys.onboarding] ?: false
+        )
+    }
+
+    suspend fun setLanguage(value: String) = put { it[Keys.language] = value }
+    suspend fun setTheme(value: String) = put { it[Keys.theme] = value }
+    suspend fun setCalendarJalali(value: Boolean) = put { it[Keys.calendar] = value }
+    suspend fun setDynamicColor(value: Boolean) = put { it[Keys.dynamic] = value }
+    suspend fun setNotifications(value: Boolean) = put { it[Keys.notifications] = value }
+    suspend fun setDigest(enabled: Boolean) = put { it[Keys.digest] = enabled }
+    suspend fun setDigestMinutes(minutes: Int) = put { it[Keys.digestMinutes] = minutes }
+    suspend fun setDefaultProvider(id: Long?) = put { prefs ->
+        if (id == null) prefs.remove(Keys.provider) else prefs[Keys.provider] = id
+    }
+    suspend fun setDefaultModel(id: Long?) = put { prefs ->
+        if (id == null) prefs.remove(Keys.model) else prefs[Keys.model] = id
+    }
+    suspend fun setAiConfirm(value: Boolean) = put { it[Keys.confirm] = value }
+    suspend fun setPinEnabled(value: Boolean) = put { it[Keys.pin] = value }
+    suspend fun setBiometric(value: Boolean) = put { it[Keys.biometric] = value }
+    suspend fun setLastBackup(at: Long) = put { it[Keys.lastBackup] = at }
+    suspend fun setSeeded(value: Boolean) = put { it[Keys.seeded] = value }
+    suspend fun setOnboardingDone(value: Boolean) = put { it[Keys.onboarding] = value }
+
+    private suspend fun put(block: (androidx.datastore.preferences.core.MutablePreferences) -> Unit) {
+        context.settingsDataStore.edit { block(it) }
+    }
+}

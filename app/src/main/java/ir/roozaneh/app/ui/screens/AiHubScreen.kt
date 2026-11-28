@@ -77,6 +77,7 @@ fun AiHubScreen(container: AppContainer, persian: Boolean) {
     val logs by vm.logs.collectAsStateWithLifecycle()
     val usage by vm.usage.collectAsStateWithLifecycle()
     val state by vm.state.collectAsStateWithLifecycle()
+    val confirmedPlan = state.plan
     val plan = state.plan
 
     var showForm by remember { mutableStateOf(false) }
@@ -426,8 +427,8 @@ fun AiHubScreen(container: AppContainer, persian: Boolean) {
         )
     }
 
-    if (confirmApply && plan != null) {
-        val actions = plan.actions.filterIndexed { index, _ -> index in selectedActions }
+    if (confirmApply && confirmedPlan != null) {
+        val actions = confirmedPlan.actions.filterIndexed { index, _ -> index in selectedActions }
         ConfirmDialog(
             title = t(persian, "اعمال تغییرات", "Apply changes"),
             message = t(

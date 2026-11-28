@@ -22,7 +22,7 @@ import androidx.compose.material.icons.outlined.ChevronRight
 import androidx.compose.material.icons.outlined.Description
 import androidx.compose.material.icons.outlined.FolderOpen
 import androidx.compose.material.icons.outlined.NotificationsActive
-import androidx.compose.material.icons.outlined.Psychology
+import androidx.compose.material.icons.outlined.Link
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.Widgets
@@ -38,7 +38,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import ir.roozaneh.app.ui.components.SectionTitle
@@ -48,10 +47,6 @@ import ir.roozaneh.app.ui.theme.Coral
 import ir.roozaneh.app.ui.theme.Mint
 import ir.roozaneh.app.ui.theme.Violet
 
-/**
- * Hub for every module that does not fit the five-slot bottom bar.
- * Each row performs real navigation – nothing here is decorative.
- */
 @Composable
 fun MoreScreen(
     persian: Boolean,
@@ -60,11 +55,9 @@ fun MoreScreen(
     onTemplates: () -> Unit,
     onSearch: () -> Unit,
     onReminders: () -> Unit,
-    onAi: () -> Unit,
+    onAiAccess: () -> Unit,
     onSettings: () -> Unit
 ) {
-    val context = LocalContext.current
-
     LazyColumn(
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 96.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
@@ -94,8 +87,8 @@ fun MoreScreen(
                         Text(
                             t(
                                 persian,
-                                "پروژه‌ها، گزارش‌ها، قالب‌ها، جست‌وجو، یادآوری‌ها و مرکز AI",
-                                "Projects, reports, templates, search, reminders and the AI Hub"
+                                "پروژه‌ها، گزارش‌ها، قالب‌ها، جست‌وجو و یادآوری‌ها",
+                                "Projects, reports, templates, search and reminders"
                             ),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f)
@@ -161,18 +154,21 @@ fun MoreScreen(
             )
         }
 
-        item { SectionTitle(t(persian, "هوش مصنوعی و تنظیمات", "AI & settings")) }
+        item { SectionTitle(t(persian, "هوش مصنوعی", "AI")) }
 
         item {
             MoreRow(
-                icon = Icons.Outlined.Psychology,
+                icon = Icons.Outlined.Link,
                 tint = Violet,
-                title = t(persian, "مرکز AI", "AI Hub"),
-                subtitle = t(persian, "ارائه‌دهنده‌ها، مدل‌ها، تست اتصال و تاریخچه درخواست‌ها", "Providers, models, connection tests and request history"),
+                title = t(persian, "اتصال به AI", "Connect to AI"),
+                subtitle = t(persian, "یک لینک موقت بساز تا AI بتواند زنده با اپ کار کند", "Generate a temporary link so AI can work with the app live"),
                 persian = persian,
-                onClick = onAi
+                onClick = onAiAccess
             )
         }
+
+        item { SectionTitle(t(persian, "تنظیمات", "Settings")) }
+
         item {
             MoreRow(
                 icon = Icons.Outlined.Settings,

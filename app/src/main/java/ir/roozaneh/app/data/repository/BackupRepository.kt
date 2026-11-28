@@ -40,7 +40,7 @@ data class BackupTask(
 )
 
 @Serializable
-data class BackupChecklist(val text: String, val done: Boolean = false)
+data class BackupChecklist(val text: String, val done: Boolean = false, val sortOrder: Int = 0)
 
 @Serializable
 data class BackupProject(
@@ -48,7 +48,9 @@ data class BackupProject(
     val name: String,
     val description: String = "",
     val color: Long = 0xFF6C5CE7,
-    val archived: Boolean = false
+    val archived: Boolean = false,
+    val icon: String = "folder",
+    val sortOrder: Int = 0
 )
 
 @Serializable
@@ -61,6 +63,7 @@ data class BackupHabit(
     val targetPerDay: Int = 1,
     val reminderMinutes: Int? = null,
     val archived: Boolean = false,
+    val icon: String = "check",
     val logs: List<BackupHabitLog> = emptyList()
 )
 
@@ -241,7 +244,8 @@ class BackupRepository(
                         daysMask = h.daysMask,
                         targetPerDay = h.targetPerDay,
                         reminderMinutes = h.reminderMinutes,
-                        archived = h.archived
+                        archived = h.archived,
+                        icon = h.icon
                     )
                 )
                 db.habitDao().insertLogs(

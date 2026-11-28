@@ -399,8 +399,8 @@ private fun ModelSelector(
     val available = models.filter { selectedProvider == null || it.providerId == selectedProvider }
 
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Box {
-            TextButton(onClick = { providerMenu = true }, modifier = Modifier.weight(1f)) {
+        Box(Modifier.weight(1f)) {
+            TextButton(onClick = { providerMenu = true }) {
                 Text(currentProvider ?: t(persian, "ارائه‌دهنده", "Provider"))
             }
             DropdownMenu(expanded = providerMenu, onDismissRequest = { providerMenu = false }) {

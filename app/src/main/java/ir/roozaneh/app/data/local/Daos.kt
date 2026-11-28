@@ -39,6 +39,8 @@ interface TaskDao {
     @Transaction
     @Query(
         "SELECT * FROM tasks WHERE title LIKE '%' || :query || '%' OR notes LIKE '%' || :query || '%' " +
+            "OR id IN (SELECT taskId FROM task_tags INNER JOIN tags ON tags.id = task_tags.tagId " +
+            "WHERE tags.name LIKE '%' || :query || '%') " +
             "ORDER BY archived ASC, createdAt DESC LIMIT 100"
     )
     fun search(query: String): Flow<List<TaskWithTags>>

@@ -7,13 +7,14 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
+import android.provider.Settings
 import androidx.core.content.ContextCompat
 import ir.roozaneh.app.data.local.TaskEntity
 import java.util.Calendar
 
 /**
- * Reliable reminder scheduling: exact alarms when the OS allows them,
- * inexact-but-wakeup alarms as a graceful fallback.
+ * Reliable reminder scheduling.
+ * Requests exact-alarm permission when needed and falls back gracefully.
  */
 class ReminderScheduler(private val context: Context) {
 
@@ -21,19 +22,25 @@ class ReminderScheduler(private val context: Context) {
         context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
 
     fun canScheduleExact(): Boolean {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            return alarmManager.canScheduleExactAlarms()
+        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            alarmManager.canScheduleExactAlarms()
+        } else true
+    }
+
+    /** Opens the system screen so the user can grant exact alarms. */
+    fun requestExactAlarmPermission() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && !canScheduleExact()) {
+            val intent = Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM).apply {
+                data = android.net.Uri.parse("package:${context.packageName}")
+                flags = Intent.FLAG_ACTIVITY_NEW_TASK
+            }
+            runCatching { context.startActivity(intent) }
         }
-        return true
     }
 
     fun schedule(taskId: Long, title: String, body: String, atMillis: Long) {
         if (atMillis <= System.currentTimeMillis()) return
-        if (ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS)
-            != PackageManager.PERMISSION_GRANTED && Build.VERSION.SDK_INT >= 33
-        ) {
-            // Still schedule: the user may grant the permission before it fires.
-        }
+
         val intent = Intent(context, ReminderReceiver::class.java).apply {
             putExtra(EXTRA_ID, taskId)
             putExtra(EXTRA_TITLE, title)
@@ -45,10 +52,12 @@ class ReminderScheduler(private val context: Context) {
             intent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
+
         try {
             if (canScheduleExact()) {
                 alarmManager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, atMillis, pending)
             } else {
+                // Fallback: still wake the device, just not guaranteed exact
                 alarmManager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, atMillis, pending)
             }
         } catch (_: SecurityException) {
@@ -56,12 +65,12 @@ class ReminderScheduler(private val context: Context) {
         }
     }
 
-    /** Daily habit reminder, re-armed by the receiver after each firing. */
     fun scheduleHabit(habitId: Long, name: String, minutesOfDay: Int) {
         val now = java.time.LocalDateTime.now()
         var next = now.toLocalDate().atTime(minutesOfDay / 60, minutesOfDay % 60)
         if (!next.isAfter(now)) next = next.plusDays(1)
         val atMillis = next.atZone(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli()
+
         val intent = Intent(context, ReminderReceiver::class.java).apply {
             putExtra(EXTRA_KIND, KIND_HABIT)
             putExtra(EXTRA_ID, habitId)
@@ -74,6 +83,7 @@ class ReminderScheduler(private val context: Context) {
             intent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
+
         try {
             if (canScheduleExact()) {
                 alarmManager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, atMillis, pending)
@@ -109,7 +119,6 @@ class ReminderScheduler(private val context: Context) {
         pending.cancel()
     }
 
-    /** Called on boot / package replace to restore every future reminder. */
     suspend fun rescheduleAll(tasks: List<TaskEntity>) {
         tasks.forEach { task ->
             val remindAt = task.remindAt ?: return@forEach
@@ -127,7 +136,6 @@ class ReminderScheduler(private val context: Context) {
         const val EXTRA_TITLE = "extra_title"
         const val EXTRA_BODY = "extra_body"
 
-        /** Builds the absolute reminder instant for a task (default 09:00 when no time set). */
         fun reminderMillis(dueDate: Long?, dueMinutes: Int?): Long? {
             if (dueDate == null) return null
             val zone = java.time.ZoneId.systemDefault()
@@ -148,7 +156,6 @@ class ReminderScheduler(private val context: Context) {
             return next.toEpochDay()
         }
 
-        /** Used by the daily digest worker to compute the next run time. */
         fun nextDigestTime(minutesOfDay: Int): Long {
             val cal = Calendar.getInstance()
             val target = Calendar.getInstance().apply {

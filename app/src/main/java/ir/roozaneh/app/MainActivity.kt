@@ -23,6 +23,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import ir.roozaneh.app.core.AppContainer
 import ir.roozaneh.app.core.AppSettings
 import ir.roozaneh.app.ui.components.t
+import ir.roozaneh.app.ui.screens.LockScreen
 import ir.roozaneh.app.ui.theme.RoozanehTheme
 import ir.roozaneh.app.ui.vm.SettingsViewModel
 import ir.roozaneh.app.ui.vm.containerViewModel

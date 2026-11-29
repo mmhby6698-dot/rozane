@@ -17,9 +17,10 @@ import androidx.room.RoomDatabase
         TemplateEntity::class,
         AiProviderEntity::class,
         AiModelEntity::class,
-        AiLogEntity::class
+        AiLogEntity::class,
+        BackupImportEntity::class
     ],
-    version = 1,
+    version = 2,
     exportSchema = true
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -30,6 +31,7 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun habitDao(): HabitDao
     abstract fun templateDao(): TemplateDao
     abstract fun aiDao(): AiDao
+    abstract fun backupImportDao(): BackupImportDao
 
     companion object {
         @Volatile
@@ -53,5 +55,10 @@ abstract class AppDatabase : RoomDatabase() {
  * register an explicit, tested migration here (never destructive fallback).
  */
 object Migrations {
-    val ALL = emptyArray<androidx.room.migration.Migration>()
+    private val MIGRATION_1_2 = object : androidx.room.migration.Migration(1, 2) {
+        override fun migrate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
+            db.execSQL("CREATE TABLE IF NOT EXISTS backup_imports (fingerprint TEXT NOT NULL PRIMARY KEY, importedAt INTEGER NOT NULL)")
+        }
+    }
+    val ALL = arrayOf(MIGRATION_1_2)
 }

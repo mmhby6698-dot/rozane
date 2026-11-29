@@ -60,7 +60,6 @@ import ir.roozaneh.app.core.AppContainer
 import ir.roozaneh.app.core.AppSettings
 import ir.roozaneh.app.core.DateFormatting
 import ir.roozaneh.app.ui.components.t
-import ir.roozaneh.app.ui.screens.AiHubScreen
 import ir.roozaneh.app.ui.screens.CalendarScreen
 import ir.roozaneh.app.ui.screens.DashboardScreen
 import ir.roozaneh.app.ui.screens.HabitsScreen
@@ -107,7 +106,6 @@ private val bottomDestinations = listOf(
     BottomDestination(Routes.MORE, Icons.Outlined.GridView, "بیشتر", "More")
 )
 
-/** What the shared task editor should open: a new task, or an existing one. */
 private data class EditorTarget(
     val taskId: Long = 0,
     val day: Long? = null,
@@ -243,7 +241,7 @@ fun AppRoot(container: AppContainer, settings: AppSettings, persian: Boolean) {
                         onTemplates = { go(Routes.TEMPLATES) },
                         onSearch = { go(Routes.SEARCH) },
                         onReminders = { go(Routes.REMINDERS) },
-                        onAi = { go(Routes.AI) },
+                        onAi = { go(Routes.SETTINGS) },
                         onSettings = { go(Routes.SETTINGS) }
                     )
                 }
@@ -279,9 +277,6 @@ fun AppRoot(container: AppContainer, settings: AppSettings, persian: Boolean) {
                 composable(Routes.REMINDERS) {
                     RemindersScreen(container = container, persian = persian)
                 }
-                composable(Routes.AI) {
-                    AiHubScreen(container = container, persian = persian)
-                }
                 composable(Routes.SETTINGS) {
                     SettingsScreen(container = container, settings = settings, persian = persian)
                 }
@@ -314,141 +309,7 @@ private fun titleFor(route: String, persian: Boolean): String = when (route) {
     Routes.TEMPLATES -> t(persian, "قالب‌ها", "Templates")
     Routes.SEARCH -> t(persian, "جست‌وجو و آرشیو", "Search & archive")
     Routes.REMINDERS -> t(persian, "یادآوری‌ها", "Reminders")
-    Routes.AI -> t(persian, "مرکز هوش مصنوعی", "AI Hub")
+    Routes.AI -> t(persian, "اتصال به AI", "AI Access")
     Routes.SETTINGS -> t(persian, "تنظیمات", "Settings")
     else -> t(persian, "روزانه", "Roozaneh")
-}
-
-/**
- * PIN + biometric gate shown before the app content when the user enabled a PIN.
- * The PIN never leaves the device: it is verified against the PBKDF2 hash in [ir.roozaneh.app.core.SecureStore].
- */
-@Composable
-fun LockScreen(
-    persian: Boolean,
-    biometricEnabled: Boolean,
-    onVerifyPin: (String) -> Boolean,
-    onBiometricRequest: () -> Unit,
-    onUnlocked: () -> Unit
-) {
-    var pin by rememberSaveable { mutableStateOf("") }
-    var error by rememberSaveable { mutableStateOf(false) }
-    val maxLength = 8
-    val minLength = 4
-
-    fun submit() {
-        if (pin.length < minLength) return
-        if (onVerifyPin(pin)) {
-            error = false
-            onUnlocked()
-        } else {
-            error = true
-            pin = ""
-        }
-    }
-
-    Surface(color = MaterialTheme.colorScheme.background, modifier = Modifier.fillMaxSize()) {
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(horizontal = 32.dp, vertical = 48.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center
-        ) {
-            Surface(
-                color = MaterialTheme.colorScheme.primaryContainer,
-                shape = CircleShape
-            ) {
-                Icon(
-                    Icons.Outlined.Settings,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                    modifier = Modifier
-                        .padding(18.dp)
-                        .size(32.dp)
-                )
-            }
-            Spacer(Modifier.height(18.dp))
-            Text(
-                t(persian, "روزانه قفل است", "Roozaneh is locked"),
-                style = MaterialTheme.typography.headlineSmall,
-                fontWeight = FontWeight.Bold
-            )
-            Spacer(Modifier.height(6.dp))
-            Text(
-                t(persian, "رمز عددی خود را وارد کن", "Enter your numeric PIN"),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                textAlign = TextAlign.Center
-            )
-            Spacer(Modifier.height(24.dp))
-
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                repeat(maxLength) { index ->
-                    val filled = index < pin.length
-                    Surface(
-                        color = if (filled) MaterialTheme.colorScheme.primary
-                        else MaterialTheme.colorScheme.surfaceVariant,
-                        shape = CircleShape,
-                        modifier = Modifier.size(if (filled) 14.dp else 12.dp)
-                    ) {}
-                }
-            }
-
-            Spacer(Modifier.height(10.dp))
-            Text(
-                if (error) t(persian, "رمز اشتباه است", "Wrong PIN") else " ",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.error
-            )
-            Spacer(Modifier.height(8.dp))
-
-            val keys = listOf("1", "2", "3", "4", "5", "6", "7", "8", "9", "", "0", "⌫")
-            keys.chunked(3).forEach { row ->
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceEvenly
-                ) {
-                    row.forEach { key ->
-                        when (key) {
-                            "" -> Spacer(Modifier.width(68.dp).height(56.dp))
-                            "⌫" -> IconButton(
-                                onClick = { pin = pin.dropLast(1); error = false },
-                                modifier = Modifier.size(68.dp)
-                            ) {
-                                Icon(Icons.Outlined.Backspace, contentDescription = t(persian, "حذف", "Delete"))
-                            }
-                            else -> OutlinedButton(
-                                onClick = {
-                                    if (pin.length < maxLength) {
-                                        pin += key
-                                        error = false
-                                        if (pin.length >= maxLength) submit()
-                                    }
-                                },
-                                shape = CircleShape,
-                                modifier = Modifier.size(68.dp)
-                            ) {
-                                Text(key, fontSize = 22.sp, fontWeight = FontWeight.Medium)
-                            }
-                        }
-                    }
-                }
-                Spacer(Modifier.height(6.dp))
-            }
-
-            Spacer(Modifier.height(14.dp))
-            TextButton(onClick = ::submit, enabled = pin.length >= minLength) {
-                Text(t(persian, "باز کردن", "Unlock"), style = MaterialTheme.typography.titleSmall)
-            }
-            if (biometricEnabled) {
-                Spacer(Modifier.height(4.dp))
-                TextButton(onClick = onBiometricRequest) {
-                    Icon(Icons.Outlined.Fingerprint, contentDescription = null, modifier = Modifier.size(20.dp))
-                    Spacer(Modifier.width(8.dp))
-                    Text(t(persian, "استفاده از اثر انگشت", "Use fingerprint"))
-                }
-            }
-        }
-    }
 }

@@ -241,7 +241,7 @@ fun AppRoot(container: AppContainer, settings: AppSettings, persian: Boolean) {
                         onTemplates = { go(Routes.TEMPLATES) },
                         onSearch = { go(Routes.SEARCH) },
                         onReminders = { go(Routes.REMINDERS) },
-                        onAi = { go(Routes.SETTINGS) },
+                        onAiAccess = { go(Routes.SETTINGS) },
                         onSettings = { go(Routes.SETTINGS) }
                     )
                 }

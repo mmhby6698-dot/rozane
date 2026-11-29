@@ -2,7 +2,7 @@ name: Build APK
 
 on:
   push:
-    branches: [ main ]
+    branches: [ main, integration/grok-main-stabilization-2026-11 ]
   pull_request:
     branches: [ main ]
   workflow_dispatch:

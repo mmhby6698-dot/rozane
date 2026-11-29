@@ -291,3 +291,9 @@ interface AiDao {
     )
     fun observeUsage(): Flow<List<AiUsageRow>>
 }
+
+@Dao
+interface BackupImportDao {
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun record(entity: BackupImportEntity): Long
+}

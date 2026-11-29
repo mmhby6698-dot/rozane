@@ -108,6 +108,7 @@ class TasksViewModel(private val container: AppContainer) : ViewModel() {
     fun setShowCompleted(value: Boolean) = _filters.update { it.copy(showCompleted = value) }
     fun setPriority(p: Int?) = _filters.update { it.copy(priority = p) }
     fun setOnlyToday(value: Boolean) = _filters.update { it.copy(onlyToday = value) }
+    fun clearFilters() { _filters.value = TaskFilters() }
     fun setArchivedMode(value: Boolean) {
         _archived.value = value
         _selection.value = emptySet()

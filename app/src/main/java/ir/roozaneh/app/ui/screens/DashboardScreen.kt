@@ -36,6 +36,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -100,7 +101,7 @@ fun DashboardScreen(
                             Text(DateFormatting.full(today, persian, settings.calendarJalali), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onPrimary)
                             Text(DateFormatting.weekday(today, persian, short = false), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.8f))
                             Spacer(Modifier.height(12.dp))
-                            Text(if (persian) "$doneToday از $totalToday کار امروز انجام شده" else "$doneToday of $totalToday tasks done", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.9f))
+                            Text(if (totalToday == 0) t(persian, "برای امروز برنامه‌ای ثبت نشده", "No tasks scheduled today") else if (persian) "$doneToday از $totalToday کار امروز انجام شده" else "$doneToday of $totalToday tasks done", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.9f))
                         }
                         ProgressRing(progress = if (totalToday == 0) 0f else doneToday.toFloat() / totalToday, size = 84.dp, stroke = 8.dp, color = MaterialTheme.colorScheme.onPrimary, track = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.22f)) {
                             Text(if (totalToday == 0) "—" else "${(doneToday * 100 / totalToday)}%", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onPrimary, fontWeight = FontWeight.Bold)

@@ -254,3 +254,9 @@ data class AiUsageRow(
     val failed: Int,
     val lastUsedAt: Long?
 )
+
+@Entity(tableName = "backup_imports")
+data class BackupImportEntity(
+    @PrimaryKey val fingerprint: String,
+    val importedAt: Long = System.currentTimeMillis()
+)

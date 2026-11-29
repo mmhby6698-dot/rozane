@@ -54,6 +54,8 @@ class TaskRepository(
                 withReminder.id
             }
             checklist?.let { items ->
+                // Replace, rather than append, checklist rows when editing an existing task.
+                checklistDao.deleteForTask(newId)
                 checklistDao.insertAll(items.map { it.copy(id = 0, taskId = newId) })
             }
             tagIds?.let { ids ->
@@ -90,21 +92,23 @@ class TaskRepository(
                     updatedAt = now
                 )
                 val newId = taskDao.upsert(next)
-                val sub = taskDao.subtasksOf(task.id)
-                if (sub.isNotEmpty()) {
-                    // Recurring parents recreate their subtasks.
-                    sub.forEach { child ->
-                        taskDao.upsert(
-                            child.copy(
-                                id = 0,
-                                parentId = newId,
-                                status = 0,
-                                completedAt = null,
-                                dueDate = nextDate
-                            )
-                        )
+                // Recreate the entire nested subtask tree for a recurring occurrence.
+                suspend fun copyChildren(oldParentId: Long, newParentId: Long) {
+                    val children = taskDao.subtasksOf(oldParentId)
+                    children.forEach { child ->
+                        val childId = taskDao.upsert(child.copy(
+                            id = 0,
+                            parentId = newParentId,
+                            status = 0,
+                            completedAt = null,
+                            dueDate = nextDate,
+                            createdAt = now,
+                            updatedAt = now
+                        ))
+                        copyChildren(child.id, childId)
                     }
                 }
+                copyChildren(task.id, newId)
                 next.remindAt?.let { scheduler.schedule(newId, next.title, next.notes, it) }
             }
         }

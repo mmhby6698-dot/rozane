@@ -39,6 +39,8 @@ interface TaskDao {
     @Transaction
     @Query(
         "SELECT * FROM tasks WHERE title LIKE '%' || :query || '%' OR notes LIKE '%' || :query || '%' " +
+            "OR id IN (SELECT taskId FROM task_tags INNER JOIN tags ON tags.id = task_tags.tagId " +
+            "WHERE tags.name LIKE '%' || :query || '%') " +
             "ORDER BY archived ASC, createdAt DESC LIMIT 100"
     )
     fun search(query: String): Flow<List<TaskWithTags>>
@@ -120,6 +122,9 @@ interface ChecklistDao {
 
     @Query("DELETE FROM checklist_items WHERE id = :id")
     suspend fun delete(id: Long)
+
+    @Query("DELETE FROM checklist_items WHERE taskId = :taskId")
+    suspend fun deleteForTask(taskId: Long)
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertAll(items: List<ChecklistItemEntity>)
@@ -285,4 +290,10 @@ interface AiDao {
             "MAX(createdAt) AS lastUsedAt FROM ai_logs GROUP BY providerName ORDER BY calls DESC"
     )
     fun observeUsage(): Flow<List<AiUsageRow>>
+}
+
+@Dao
+interface BackupImportDao {
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun record(entity: BackupImportEntity): Long
 }

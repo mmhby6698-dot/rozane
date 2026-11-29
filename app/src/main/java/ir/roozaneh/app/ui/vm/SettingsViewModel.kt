@@ -87,6 +87,13 @@ class SettingsViewModel(private val container: AppContainer) : ViewModel() {
         viewModelScope.launch { container.ai.setDefaultModel(providerId, modelId) }
     }
 
+    fun setModelPurpose(model: AiModelEntity, purpose: String) {
+        viewModelScope.launch {
+            container.ai.saveModel(model.copy(purpose = purpose))
+            refreshModels()
+        }
+    }
+
     fun setPin(pin: String, biometric: Boolean) {
         viewModelScope.launch {
             container.secure.setPin(pin)

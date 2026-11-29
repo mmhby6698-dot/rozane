@@ -27,15 +27,12 @@ import androidx.glance.layout.padding
 import androidx.glance.layout.Spacer
 import androidx.glance.layout.height
 import androidx.glance.layout.width
-import androidx.glance.layout.defaultWeight
 import androidx.glance.text.FontWeight
 import androidx.glance.text.Text
 import androidx.glance.text.TextStyle
 import androidx.glance.text.TextAlign
 import androidx.glance.unit.ColorProvider
-import androidx.glance.action.actionParametersOf
 import androidx.glance.appwidget.action.ActionCallback
-import androidx.glance.action.ActionParameters
 import ir.roozaneh.app.MainActivity
 import ir.roozaneh.app.RoozanehApp
 import ir.roozaneh.app.data.local.TaskEntity
@@ -90,7 +87,7 @@ class TodayWidget : GlanceAppWidget() {
                             fontSize = 15.sp,
                             fontWeight = FontWeight.Medium
                         ),
-                        modifier = GlanceModifier.defaultWeight()
+                        modifier = GlanceModifier.width(150.dp)
                     )
                     Text(
                         text = "${done}/${tasks.size}",
@@ -129,7 +126,7 @@ class TodayWidget : GlanceAppWidget() {
                                     fontSize = 12.sp,
                                     textAlign = TextAlign.Start
                                 ),
-                                modifier = GlanceModifier.defaultWeight()
+                                modifier = GlanceModifier.width(170.dp)
                             )
                         }
                     }

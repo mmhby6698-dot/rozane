@@ -60,7 +60,7 @@ class AiRepository(
                 )
             }
         } else if (existing.isEmpty()) {
-            AiClient.modelsFor(providerEntity).forEach { modelId ->
+            client.modelsFor(providerEntity).forEach { modelId ->
                 dao.upsertModel(AiModelEntity(providerId = id, modelId = modelId, label = modelId))
             }
         }
@@ -109,7 +109,7 @@ class AiRepository(
             ?: return Result.failure(AiException("Provider not found"))
         val key = secure.getApiKey(provider.keyAlias).orEmpty()
         if (key.isBlank()) return Result.failure(AiException("Add an API key first"))
-        val model = modelId ?: AiClient.modelsFor(provider).firstOrNull()
+        val model = modelId ?: client.modelsFor(provider).firstOrNull()
             ?: return Result.failure(AiException("Add at least one model id"))
         val started = System.currentTimeMillis()
         val result = client.testConnection(provider, key, model)

@@ -77,6 +77,8 @@ fun AiHubScreen(container: AppContainer, persian: Boolean) {
     val logs by vm.logs.collectAsStateWithLifecycle()
     val usage by vm.usage.collectAsStateWithLifecycle()
     val state by vm.state.collectAsStateWithLifecycle()
+    val confirmedPlan = state.plan
+    val plan = state.plan
 
     var showForm by remember { mutableStateOf(false) }
     var prompt by remember { mutableStateOf("") }
@@ -86,7 +88,6 @@ fun AiHubScreen(container: AppContainer, persian: Boolean) {
     var deleteTarget by remember { mutableStateOf<Long?>(null) }
 
     val applyActions: () -> Unit = {
-        val plan = state.plan
         if (plan != null) {
             val actions = plan.actions.filterIndexed { index, _ -> index in selectedActions }
             vm.applyPlan(actions) {
@@ -426,14 +427,14 @@ fun AiHubScreen(container: AppContainer, persian: Boolean) {
         )
     }
 
-    if (confirmApply && plan != null) {
-        val actions = plan.actions.filterIndexed { index, _ -> index in selectedActions }
+    if (confirmApply && confirmedPlan != null) {
+        val actions = confirmedPlan.actions.filterIndexed { index, _ -> index in selectedActions }
         ConfirmDialog(
             title = t(persian, "اعمال تغییرات", "Apply changes"),
             message = t(
                 persian,
                 "${actions.size} مورد ساخته می‌شود: " + actions.joinToString("، ") { it.title },
-                "${actions.size} items will be created: " + actions.joinToString(", ") { it.title }
+                "${actions.size} items will be created: " + actions.joinToString(", ") { action -> action.title }
             ),
             confirmLabel = t(persian, "تأیید و ساخت", "Confirm & create"),
             dismissLabel = t(persian, "انصراف", "Cancel"),

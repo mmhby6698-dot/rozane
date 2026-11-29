@@ -123,7 +123,6 @@ fun ProgressRing(progress: Float, modifier: Modifier = Modifier, size: Dp = 64.d
     }
 }
 
-/** Full card used on the Tasks page – cleaner hierarchy and readability. */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun TaskCard(
@@ -191,7 +190,7 @@ fun TaskCard(
     }
 }
 
-/** Lighter compact row used on the Today/dashboard page. */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun CompactTodayTask(
     item: TaskWithTags,
@@ -208,7 +207,7 @@ fun CompactTodayTask(
     ) {
         Row(modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
             Box(
-                modifier = Modifier.size(22.dp).clip(CircleShape).background(if (done) MaterialTheme.colorScheme.primary else Color.Transparent).then(if (!done) Modifier else Modifier),
+                modifier = Modifier.size(22.dp).clip(CircleShape).background(if (done) MaterialTheme.colorScheme.primary else Color.Transparent),
                 contentAlignment = Alignment.Center
             ) {
                 if (done) Icon(Icons.Filled.Check, contentDescription = null, tint = MaterialTheme.colorScheme.onPrimary, modifier = Modifier.size(14.dp))

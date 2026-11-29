@@ -178,6 +178,29 @@ fun TasksScreen(
             }
         }
 
+        val hasActiveFilters = filters.projectId != null ||
+            !filters.showCompleted || filters.priority != null || filters.onlyToday
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = if (archived) {
+                    "${tasks.size} " + t(persian, "کار بایگانی‌شده", "archived tasks")
+                } else {
+                    "${tasks.size} " + t(persian, "کار", "tasks")
+                },
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.weight(1f)
+            )
+            if (hasActiveFilters) {
+                TextButton(onClick = { vm.clearFilters() }) {
+                    Text(t(persian, "پاک‌کردن فیلترها", "Clear filters"))
+                }
+            }
+        }
+
         if (tasks.isEmpty()) {
             EmptyState(
                 icon = Icons.Outlined.Inbox,

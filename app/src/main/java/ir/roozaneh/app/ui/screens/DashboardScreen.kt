@@ -120,7 +120,7 @@ fun DashboardScreen(
         }
 
         item {
-            SectionTitle(text = t(persian, "وظایف امروز", "Today's tasks"), trailing = { TextButton(onClick = onOpenCalendar) { Text(t(persian, "تقویم", "Calendar"), style = MaterialTheme.typography.labelLarge) } })
+            SectionTitle(text = t(persian, "وظایف امروز", "Today's tasks"), trailing = { Row(verticalAlignment = Alignment.CenterVertically) { TextButton(onClick = onOpenCalendar) { Text(t(persian, "تقویم", "Calendar"), style = MaterialTheme.typography.labelLarge) }; TextButton(onClick = onNewTask) { Text(t(persian, "افزودن", "Add"), style = MaterialTheme.typography.labelLarge) } } })
         }
 
         if (todayTasks.isEmpty()) {

@@ -170,12 +170,15 @@ class BackupRepository(
             val encoded = json.encodeToString(BackupFile.serializer(), parsed.copy(checksum = ""))
             require(sha256(encoded) == expected) { "Backup checksum mismatch – the file looks corrupted" }
         }
+        val fingerprint = sha256(json.encodeToString(BackupFile.serializer(), parsed.copy(checksum = "")))
         var projectCount = 0
         var taskCount = 0
         var habitCount = 0
         var templateCount = 0
 
         db.withTransaction {
+            val recorded = db.backupImportDao().record(ir.roozaneh.app.data.local.BackupImportEntity(fingerprint))
+            require(recorded != -1L) { "This backup has already been imported. Duplicate restoration was prevented." }
             val projectMap = mutableMapOf<Long, Long>()
             parsed.projects.forEach { p ->
                 val newId = db.projectDao().upsert(

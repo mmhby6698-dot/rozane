@@ -2,6 +2,7 @@ package ir.roozaneh.app.ui.screens
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -12,9 +13,13 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.unit.dp
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.outlined.CalendarMonth
@@ -101,7 +106,7 @@ fun TaskEditorSheet(
                 .imePadding(),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     text = if (taskId == 0L) t(persian, "کار جدید", "New task")
                     else t(persian, "ویرایش کار", "Edit task"),
@@ -170,10 +175,10 @@ fun TaskEditorSheet(
                         onClick = { vm.setPriority(p) },
                         label = { Text(priorityLabel(p, persian), style = MaterialTheme.typography.labelMedium) },
                         leadingIcon = {
-                            androidx.compose.foundation.layout.Box(
+                            Box(
                                 Modifier
                                     .size(8.dp)
-                                    .clip(androidx.compose.foundation.shape.CircleShape)
+                                    .clip(CircleShape)
                                     .background(priorityColor(p))
                             )
                         }
@@ -181,7 +186,7 @@ fun TaskEditorSheet(
                 }
             }
 
-            Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.Outlined.NotificationsActive, contentDescription = null)
                 Spacer(Modifier.width(10.dp))
                 Column(Modifier.weight(1f)) {
@@ -211,7 +216,7 @@ fun TaskEditorSheet(
 
             SectionTitle(t(persian, "چک‌لیست", "Checklist"))
             state.checklist.forEach { item ->
-                Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
                     Checkbox(checked = item.done, onCheckedChange = { vm.toggleChecklist(item) })
                     Text(
                         item.text,
@@ -223,7 +228,7 @@ fun TaskEditorSheet(
                     }
                 }
             }
-            Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
                 OutlinedTextField(
                     value = checklistDraft,
                     onValueChange = { checklistDraft = it },
@@ -248,7 +253,7 @@ fun TaskEditorSheet(
                 state.subtasks.forEach { sub ->
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text("•", color = MaterialTheme.colorScheme.primary)
                         Spacer(Modifier.width(8.dp))
@@ -259,7 +264,7 @@ fun TaskEditorSheet(
                         )
                     }
                 }
-                Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
                     OutlinedTextField(
                         value = subtaskDraft,
                         onValueChange = { subtaskDraft = it },
@@ -349,7 +354,7 @@ private fun ProjectPicker(
 ) {
     var expanded by remember { mutableStateOf(false) }
     val selectedName = projects.firstOrNull { it.first == selectedId }?.second
-    androidx.compose.foundation.layout.Box {
+    Box {
         OutlinedButton(onClick = { expanded = true }, modifier = Modifier.fillMaxWidth()) {
             Text(
                 selectedName ?: t(persian, "بدون پروژه", "No project"),
@@ -387,11 +392,11 @@ private fun RecurrenceRow(value: Int, persian: Boolean, onSelect: (Int) -> Unit)
         t(persian, "ماهانه", "Monthly"),
         t(persian, "سالانه", "Yearly")
     )
-    Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
         Icon(Icons.Outlined.Repeat, contentDescription = null)
         Spacer(Modifier.width(10.dp))
         Text(t(persian, "تکرار", "Repeat"), modifier = Modifier.weight(1f))
-        androidx.compose.foundation.layout.Box {
+        Box {
             AssistChip(
                 onClick = { expanded = true },
                 label = { Text(labels.getOrElse(value) { labels[0] }) }
@@ -431,9 +436,7 @@ fun TaskDateDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = {
-            Text(t(persian, "انتخاب تاریخ", "Pick a date"))
-        },
+        title = { Text(t(persian, "انتخاب تاریخ", "Pick a date")) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(
@@ -449,49 +452,52 @@ fun TaskDateDialog(
                     OutlinedTextField(
                         value = year, onValueChange = { year = it.filter(Char::isDigit) },
                         label = { Text(t(persian, "سال", "Year")) },
-                        modifier = Modifier.weight(1.2f), singleLine = true
+                        modifier = Modifier.weight(1.2f),
+                        singleLine = true
                     )
                     OutlinedTextField(
                         value = month, onValueChange = { month = it.filter(Char::isDigit) },
                         label = { Text(t(persian, "ماه", "Month")) },
-                        modifier = Modifier.weight(1f), singleLine = true
+                        modifier = Modifier.weight(1f),
+                        singleLine = true
                     )
                     OutlinedTextField(
                         value = day, onValueChange = { day = it.filter(Char::isDigit) },
                         label = { Text(t(persian, "روز", "Day")) },
-                        modifier = Modifier.weight(1f), singleLine = true
+                        modifier = Modifier.weight(1f),
+                        singleLine = true
                     )
                 }
-                error?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    AssistChip(onClick = { onPick(today) }, label = { Text(t(persian, "امروز", "Today")) })
-                    AssistChip(onClick = { onPick(today + 1) }, label = { Text(t(persian, "فردا", "Tomorrow")) })
-                    AssistChip(onClick = { onPick(today + 7) }, label = { Text(t(persian, "+۱ هفته", "+1 week")) })
+                if (error != null) {
+                    Text(error!!, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
                 }
             }
         },
         confirmButton = {
             TextButton(onClick = {
-                runCatching {
-                    val y = year.toInt()
-                    val m = month.toInt()
-                    val d = day.toInt()
+                val y = year.toIntOrNull()
+                val m = month.toIntOrNull()
+                val d = day.toIntOrNull()
+                if (y == null || m == null || d == null) {
+                    error = t(persian, "تاریخ نامعتبر است", "Invalid date")
+                    return@TextButton
+                }
+                val epoch = try {
                     if (jalali) {
-                        require(m in 1..12 && d in 1..Jalali.monthLength(y, m))
-                        Jalali.toEpochDay(y, m, d)
+                        val g = Jalali.toGregorian(y, m, d)
+                        LocalDate.of(g[0], g[1], g[2]).toEpochDay()
                     } else {
                         LocalDate.of(y, m, d).toEpochDay()
                     }
-                }.onSuccess(onPick).onFailure {
+                } catch (_: Exception) {
                     error = t(persian, "تاریخ نامعتبر است", "Invalid date")
+                    return@TextButton
                 }
+                onPick(epoch)
             }) { Text(t(persian, "تأیید", "OK")) }
         },
         dismissButton = {
-            Row {
-                TextButton(onClick = { onPick(null) }) { Text(t(persian, "حذف تاریخ", "Clear")) }
-                TextButton(onClick = onDismiss) { Text(t(persian, "انصراف", "Cancel")) }
-            }
+            TextButton(onClick = { onPick(null) }) { Text(t(persian, "حذف تاریخ", "Clear date")) }
         }
     )
 }

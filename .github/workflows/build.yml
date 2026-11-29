@@ -34,6 +34,9 @@ jobs:
       - name: Accept Android licenses
         run: yes | sdkmanager --licenses || true
 
+      - name: Run Unit Tests
+        run: gradle :app:testDebugUnitTest --stacktrace --no-daemon
+
       - name: Build Debug APK
         run: gradle :app:assembleDebug --stacktrace --no-daemon
 

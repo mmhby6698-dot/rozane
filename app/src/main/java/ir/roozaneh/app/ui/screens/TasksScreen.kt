@@ -32,6 +32,10 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -60,11 +64,14 @@ fun TasksScreen(
     container: AppContainer,
     settings: AppSettings,
     persian: Boolean,
-    onOpenTask: (Long) -> Unit
+    onOpenTask: (Long) -> Unit,
+    startOnHabits: Boolean = false,
+    onPaneChange: (Boolean) -> Unit = {}
 ) {
     val vm = containerViewModel(container) { TasksViewModel(it) }
     val tasks by vm.visible.collectAsStateWithLifecycle()
     val projects by vm.projects.collectAsStateWithLifecycle()
+    val tags by vm.tags.collectAsStateWithLifecycle()
     val filters by vm.filters.collectAsStateWithLifecycle()
     val selection by vm.selection.collectAsStateWithLifecycle()
     val archived by vm.archived.collectAsStateWithLifecycle()
@@ -72,8 +79,27 @@ fun TasksScreen(
 
     var showMove by remember { mutableStateOf(false) }
     var confirmDelete by remember { mutableStateOf(false) }
+    var showHabits by remember { mutableStateOf(startOnHabits) }
+    LaunchedEffect(startOnHabits) { if (startOnHabits) showHabits = true }
+    LaunchedEffect(showHabits) { onPaneChange(showHabits) }
 
     Column(Modifier.fillMaxSize()) {
+        SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp)) {
+            SegmentedButton(
+                selected = !showHabits,
+                onClick = { showHabits = false },
+                shape = SegmentedButtonDefaults.itemShape(0, 2)
+            ) { Text(t(persian, "کارها", "Tasks")) }
+            SegmentedButton(
+                selected = showHabits,
+                onClick = { showHabits = true },
+                shape = SegmentedButtonDefaults.itemShape(1, 2)
+            ) { Text(t(persian, "عادت‌ها", "Habits")) }
+        }
+        if (showHabits) {
+            HabitsScreen(container = container, persian = persian, modifier = Modifier.weight(1f).fillMaxWidth())
+            return@Column
+        }
         if (selection.isNotEmpty()) {
             Surface(color = MaterialTheme.colorScheme.primaryContainer) {
                 Row(
@@ -140,11 +166,20 @@ fun TasksScreen(
                 )
             }
             if (!archived) {
-                item {
+                items(
+                    listOf(
+                        ir.roozaneh.app.ui.vm.SmartList.TODAY to t(persian, "امروز", "Today"),
+                        ir.roozaneh.app.ui.vm.SmartList.OVERDUE to t(persian, "عقب‌افتاده", "Overdue"),
+                        ir.roozaneh.app.ui.vm.SmartList.NEXT7 to t(persian, "۷ روز آینده", "Next 7 days"),
+                        ir.roozaneh.app.ui.vm.SmartList.NO_DATE to t(persian, "بدون تاریخ", "No date"),
+                        ir.roozaneh.app.ui.vm.SmartList.URGENT to t(persian, "فوری", "Urgent")
+                    ),
+                    key = { "smart-${it.first}" }
+                ) { (list, label) ->
                     FilterChip(
-                        selected = filters.onlyToday,
-                        onClick = { vm.setOnlyToday(!filters.onlyToday) },
-                        label = { Text(t(persian, "امروز", "Today")) }
+                        selected = filters.smart == list,
+                        onClick = { vm.setSmart(list) },
+                        label = { Text(label) }
                     )
                 }
                 item {
@@ -168,6 +203,13 @@ fun TasksScreen(
                         label = { Text(p.name) }
                     )
                 }
+                items(tags, key = { "tag-${it.id}" }) { tag ->
+                    FilterChip(
+                        selected = filters.tagId == tag.id,
+                        onClick = { vm.setTag(tag.id) },
+                        label = { Text("#" + tag.name) }
+                    )
+                }
                 items(listOf(3, 2, 1), key = { "prio-$it" }) { p ->
                     FilterChip(
                         selected = filters.priority == p,
@@ -179,7 +221,7 @@ fun TasksScreen(
         }
 
         val hasActiveFilters = filters.projectId != null ||
-            !filters.showCompleted || filters.priority != null || filters.onlyToday
+            !filters.showCompleted || filters.priority != null || filters.smart != ir.roozaneh.app.ui.vm.SmartList.ALL || filters.tagId != null
         Row(
             modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 8.dp),
             verticalAlignment = Alignment.CenterVertically
@@ -220,6 +262,7 @@ fun TasksScreen(
                 items(tasks, key = { it.task.id }) { item ->
                     val project = item.task.projectId?.let { projectMap[it] }
                     TaskCard(
+                        modifier = Modifier.animateItem(),
                         item = item,
                         persian = persian,
                         calendarJalali = settings.calendarJalali,

@@ -35,12 +35,23 @@ class RoozanehApp : Application() {
         Notifier.ensureChannels(this)
 
         scope.launch {
-            container.settings.settings.collect { currentSettings = it }
+            container.settings.settings.collect {
+                val styleChanged = it.alarmStyle != container.reminders.alarmStyle
+                val quickAddChanged = it.quickAddNotification != currentSettings.quickAddNotification || it.language != currentSettings.language
+                currentSettings = it
+                if (quickAddChanged || it.quickAddNotification) {
+                    runCatching { ir.roozaneh.app.core.reminders.QuickAddNotification.update(this@RoozanehApp, it.quickAddNotification) }
+                }
+                container.reminders.alarmStyle = it.alarmStyle
+                if (styleChanged) runCatching { container.tasks.rescheduleAll() }
+            }
         }
         scope.launch {
             container.templates.seedBuiltInsIfNeeded()
             runCatching { container.tasks.rescheduleAll() }
+            runCatching { container.habits.rescheduleReminders() }
             scheduleDigest()
+            runCatching { ir.roozaneh.app.widget.WidgetRefreshWorker.schedule(this@RoozanehApp) }
         }
     }
 

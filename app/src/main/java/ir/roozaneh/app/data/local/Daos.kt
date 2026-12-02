@@ -41,7 +41,21 @@ interface TaskDao {
         "SELECT * FROM tasks WHERE title LIKE '%' || :query || '%' OR notes LIKE '%' || :query || '%' " +
             "ORDER BY archived ASC, createdAt DESC LIMIT 100"
     )
-    fun search(query: String): Flow<List<TaskWithTags>>
+    fun searchLike(query: String): Flow<List<TaskWithTags>>
+
+    /** Full-text search (prefix match on every word, AND); see SearchQuery.toFts. */
+    @Transaction
+    @Query(
+        "SELECT tasks.* FROM tasks JOIN tasks_fts ON tasks.id = tasks_fts.docid " +
+            "WHERE tasks_fts MATCH :match ORDER BY tasks.archived ASC, tasks.status ASC, tasks.createdAt DESC LIMIT 200"
+    )
+    fun searchFts(match: String): Flow<List<TaskWithTags>>
+
+    @Query("UPDATE tasks SET stage = :stage, updatedAt = :now WHERE id = :id")
+    suspend fun setStage(id: Long, stage: Int, now: Long = System.currentTimeMillis())
+
+    @Query("UPDATE tasks SET sortOrder = :order WHERE id = :id")
+    suspend fun setSortOrder(id: Long, order: Int)
 
     @Transaction
     @Query("SELECT * FROM tasks WHERE id = :id")
@@ -53,10 +67,10 @@ interface TaskDao {
     @Query("SELECT * FROM tasks ORDER BY createdAt DESC")
     suspend fun getAll(): List<TaskEntity>
 
-    @Query("SELECT COUNT(*) FROM tasks WHERE status = 0 AND archived = 0 AND (dueDate IS NULL OR dueDate <= :day)")
+    @Query("SELECT COUNT(*) FROM tasks WHERE status = 0 AND archived = 0 AND parentId IS NULL AND (dueDate IS NULL OR dueDate <= :day)")
     fun observeOpenDueCount(day: Long): Flow<Int>
 
-    @Query("SELECT COUNT(*) FROM tasks WHERE status = 1 AND dueDate = :day")
+    @Query("SELECT COUNT(*) FROM tasks WHERE status = 1 AND archived = 0 AND parentId IS NULL AND dueDate = :day")
     fun observeDoneCount(day: Long): Flow<Int>
 
     @Query(
@@ -97,11 +111,39 @@ interface TaskDao {
     @Query("UPDATE tasks SET projectId = :projectId, updatedAt = :now WHERE id IN (:ids)")
     suspend fun moveToProject(ids: List<Long>, projectId: Long?, now: Long = System.currentTimeMillis())
 
+    @Query("UPDATE tasks SET remindAt = NULL, reminderOffset = NULL WHERE id = :id")
+    suspend fun clearReminder(id: Long)
+
     @Query("UPDATE tasks SET remindAt = :remindAt WHERE id = :id")
     suspend fun setRemindAt(id: Long, remindAt: Long?)
 
     @Query("SELECT * FROM tasks WHERE remindAt IS NOT NULL AND status = 0 AND archived = 0")
     suspend fun tasksWithReminders(): List<TaskEntity>
+
+    @Query("SELECT * FROM tasks WHERE reminderOffset IS NOT NULL AND status = 0 AND archived = 0")
+    suspend fun tasksWithReminderConfig(): List<TaskEntity>
+
+    @Query("SELECT COUNT(*) FROM tasks WHERE status = 0 AND archived = 0 AND parentId IS NULL AND dueDate < :today")
+    suspend fun overdueCount(today: Long): Int
+
+    @Query("SELECT * FROM tasks WHERE id IN (:ids)")
+    suspend fun getPlainMany(ids: List<Long>): List<TaskEntity>
+
+    /** The task itself plus every descendant (any depth). */
+    @Query(
+        "WITH RECURSIVE tree(id) AS (SELECT :rootId UNION ALL " +
+            "SELECT t.id FROM tasks t INNER JOIN tree ON t.parentId = tree.id) SELECT id FROM tree"
+    )
+    suspend fun treeIds(rootId: Long): List<Long>
+}
+
+@Dao
+interface BackupImportDao {
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun record(entity: BackupImportEntity): Long
+
+    @Query("SELECT COUNT(*) FROM backup_imports WHERE fingerprint = :fingerprint")
+    suspend fun exists(fingerprint: String): Int
 }
 
 @Dao
@@ -120,6 +162,9 @@ interface ChecklistDao {
 
     @Query("DELETE FROM checklist_items WHERE id = :id")
     suspend fun delete(id: Long)
+
+    @Query("SELECT * FROM checklist_items")
+    suspend fun all(): List<ChecklistItemEntity>
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertAll(items: List<ChecklistItemEntity>)
@@ -285,4 +330,34 @@ interface AiDao {
             "MAX(createdAt) AS lastUsedAt FROM ai_logs GROUP BY providerName ORDER BY calls DESC"
     )
     fun observeUsage(): Flow<List<AiUsageRow>>
+}
+
+@Dao
+interface StatsDao {
+    @Insert
+    suspend fun insertEvent(event: TaskEventEntity): Long
+
+    @Query("SELECT * FROM task_events WHERE at BETWEEN :from AND :to ORDER BY at ASC")
+    fun observeEvents(from: Long, to: Long): Flow<List<TaskEventEntity>>
+
+    @Query("SELECT * FROM task_events ORDER BY at ASC")
+    suspend fun allEvents(): List<TaskEventEntity>
+
+    @Insert
+    suspend fun insertFocus(session: FocusSessionEntity): Long
+
+    @Query("SELECT * FROM focus_sessions ORDER BY startedAt ASC")
+    fun observeFocus(): Flow<List<FocusSessionEntity>>
+
+    @Query("SELECT * FROM focus_sessions ORDER BY startedAt ASC")
+    suspend fun allFocus(): List<FocusSessionEntity>
+
+    @Query("SELECT * FROM tasks WHERE parentId IS NULL")
+    fun observeAllTopLevel(): Flow<List<TaskEntity>>
+
+    @Query("SELECT * FROM task_tags")
+    fun observeTaskTags(): Flow<List<TaskTagCrossRef>>
+
+    @Query("SELECT * FROM habit_logs")
+    fun observeAllHabitLogs(): Flow<List<HabitLogEntity>>
 }

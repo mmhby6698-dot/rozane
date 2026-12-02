@@ -20,15 +20,22 @@ class DailyDigestWorker(
         val settings = app.currentSettings
         val tasks = container.tasks.observeForDay(today).first()
         val open = tasks.filter { it.task.status == 0 }
-        if (settings.notificationsEnabled && open.isNotEmpty()) {
+        val overdue = container.database.taskDao().overdueCount(today)
+        if (settings.notificationsEnabled && (open.isNotEmpty() || overdue > 0)) {
             val persian = settings.language != "en"
             val title = if (persian) "برنامه امروز" else "Today's plan"
-            val body = if (persian) {
-                "${open.size} کار در انتظار انجام است. اولین مورد: ${open.first().task.title}"
-            } else {
-                "${open.size} tasks are waiting. First up: ${open.first().task.title}"
+            val body = buildString {
+                if (persian) {
+                    append("${ir.roozaneh.app.core.PersianText.number(open.size, true)} کار برای امروز")
+                    if (overdue > 0) append(" · ${ir.roozaneh.app.core.PersianText.number(overdue, true)} کار عقب‌افتاده")
+                    open.firstOrNull()?.let { append(". اولین مورد: ${it.task.title}") }
+                } else {
+                    append("${open.size} tasks today")
+                    if (overdue > 0) append(" · $overdue overdue")
+                    open.firstOrNull()?.let { append(". First up: ${it.task.title}") }
+                }
             }
-            Notifier.show(applicationContext, 8801, title, body, Notifier.CHANNEL_DIGEST)
+            Notifier.show(applicationContext, ir.roozaneh.app.core.reminders.ReminderMath.DIGEST_CODE, title, body, Notifier.CHANNEL_DIGEST)
         }
         return Result.success()
     }

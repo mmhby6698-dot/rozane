@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="1024"
+    android:viewportHeight="1024">
+    <!-- Themed-icon silhouette of Dawn Ra: gold sun + calligraphic ر. -->
+    <path
+        android:fillColor="#000000"
+        android:pathData="M 324,370 A 96,96 0 1 0 516,370 A 96,96 0 1 0 324,370 Z" />
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#000000"
+        android:strokeWidth="124"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M 684.006,252.003 C 700.006,460.003 628.006,614.003 484.006,654.003 C 402.006,676.003 350.006,702.003 310.006,760.003" />
+</vector>

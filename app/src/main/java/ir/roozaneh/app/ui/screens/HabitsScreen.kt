@@ -71,7 +71,7 @@ import ir.roozaneh.app.ui.vm.containerViewModel
 import java.time.LocalDate
 
 @Composable
-fun HabitsScreen(container: AppContainer, persian: Boolean) {
+fun HabitsScreen(container: AppContainer, persian: Boolean, modifier: Modifier = Modifier) {
     val vm = containerViewModel(container) { HabitsViewModel(it) }
     val habits by vm.habits.collectAsStateWithLifecycle()
     val logs by vm.logs.collectAsStateWithLifecycle()
@@ -81,6 +81,7 @@ fun HabitsScreen(container: AppContainer, persian: Boolean) {
     var deleteTarget by remember { mutableStateOf<HabitEntity?>(null) }
 
     LazyColumn(
+        modifier = modifier,
         contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {

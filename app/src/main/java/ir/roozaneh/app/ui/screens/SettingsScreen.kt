@@ -81,6 +81,10 @@ fun SettingsScreen(container: AppContainer, settings: AppSettings, persian: Bool
 
         item {
             SettingsCard(icon = Icons.Outlined.Palette, title = t(persian, "ظاهر", "Appearance")) {
+                Text(t(persian, "سبک ظاهری", "Visual style"), style = MaterialTheme.typography.labelMedium)
+                Spacer(Modifier.height(6.dp))
+                ir.roozaneh.app.ui.theme.StylePicker(selected = current.uiStyle, persian = persian, onSelect = vm::setUiStyle)
+                Spacer(Modifier.height(12.dp))
                 Text(t(persian, "پوسته", "Theme"), style = MaterialTheme.typography.labelMedium)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     listOf(
@@ -91,14 +95,31 @@ fun SettingsScreen(container: AppContainer, settings: AppSettings, persian: Bool
                         FilterChip(
                             selected = current.theme == value,
                             onClick = { vm.setTheme(value) },
+                            enabled = ir.roozaneh.app.ui.theme.UiStyle.of(current.uiStyle).forcedDark == null,
                             label = { Text(label) }
                         )
                     }
                 }
                 Spacer(Modifier.height(6.dp))
+                Text(t(persian, "رنگ اصلی برنامه", "Accent color"), style = MaterialTheme.typography.bodyMedium)
+                Spacer(Modifier.height(6.dp))
+                ir.roozaneh.app.ui.theme.AccentPicker(
+                    selected = current.accent,
+                    persian = persian,
+                    enabled = !current.dynamicColor,
+                    onSelect = vm::setAccent
+                )
+                Spacer(Modifier.height(6.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(t(persian, "رنگ پویا (Android 12+)", "Dynamic color (Android 12+)"), modifier = Modifier.weight(1f))
                     Switch(checked = current.dynamicColor, onCheckedChange = vm::setDynamicColor)
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text(t(persian, "اعلان افزودن سریع", "Quick-add notification"))
+                        Text(t(persian, "از نوار اعلان، کار بنویس و اضافه کن", "Add tasks right from the notification shade"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    Switch(checked = current.quickAddNotification, onCheckedChange = vm::setQuickAddNotification)
                 }
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(t(persian, "تقویم شمسی", "Jalali calendar"), modifier = Modifier.weight(1f))

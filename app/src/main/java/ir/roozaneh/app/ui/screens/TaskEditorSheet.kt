@@ -16,13 +16,21 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.horizontalScroll
+import ir.roozaneh.app.core.reminders.ReminderMath
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.unit.dp
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.CalendarMonth
+import androidx.compose.material.icons.outlined.Flag
+import androidx.compose.material.icons.outlined.Folder
+import androidx.compose.material.icons.outlined.ExpandMore
+import androidx.compose.material.icons.outlined.ExpandLess
+import androidx.compose.material.icons.outlined.Timer
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.NotificationsActive
@@ -90,7 +98,9 @@ fun TaskEditorSheet(
     var showTime by remember { mutableStateOf(false) }
     var showDelete by remember { mutableStateOf(false) }
     var checklistDraft by remember { mutableStateOf("") }
+    var detailsOpen by remember { mutableStateOf(taskId != 0L) }
     var subtaskDraft by remember { mutableStateOf("") }
+    val requestReminderPermissions = ir.roozaneh.app.ui.components.rememberReminderPermissionRequester()
 
     LaunchedEffect(state.saved) {
         if (state.saved) onSaved(state.id)
@@ -113,6 +123,16 @@ fun TaskEditorSheet(
                     style = MaterialTheme.typography.titleLarge,
                     modifier = Modifier.weight(1f)
                 )
+                if (taskId != 0L && state.title.isNotBlank()) {
+                    val ctx = androidx.compose.ui.platform.LocalContext.current
+                    IconButton(onClick = {
+                        ir.roozaneh.app.core.focus.FocusTimer.start(ctx, settings.focusMinutes, taskId, state.title)
+                        ir.roozaneh.app.MainActivity.openFocusRequest.value = true
+                        onDismiss()
+                    }) {
+                        Icon(Icons.Outlined.Timer, contentDescription = t(persian, "شروع تمرکز روی این کار", "Focus on this task"), tint = MaterialTheme.colorScheme.primary)
+                    }
+                }
                 if (taskId != 0L) {
                     IconButton(onClick = { showDelete = true }) {
                         Icon(Icons.Outlined.Delete, contentDescription = null, tint = MaterialTheme.colorScheme.error)
@@ -129,8 +149,33 @@ fun TaskEditorSheet(
                 label = { Text(t(persian, "عنوان", "Title")) },
                 modifier = Modifier.fillMaxWidth(),
                 singleLine = true,
-                shape = RoundedCornerShape(14.dp)
+                shape = RoundedCornerShape(14.dp),
+                supportingText = if (taskId == 0L && state.title.isEmpty()) {
+                    { Text(t(persian, "مثال: جلسه فردا ساعت ۵ عصر #کار !فوری", "e.g. meeting tomorrow 5pm #work !3")) }
+                } else null
             )
+            if (taskId == 0L) {
+                SmartParsePreview(state.title, persian, settings.calendarJalali, onApply = vm::applySmartParse)
+                Row(
+                    Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    AssistChip(onClick = { showDate = true }, leadingIcon = { Icon(Icons.Outlined.CalendarMonth, null, Modifier.size(16.dp)) },
+                        label = { Text(state.dueDate?.let { DateFormatting.full(it, persian, settings.calendarJalali) } ?: t(persian, "تاریخ", "Date"), maxLines = 1) })
+                    AssistChip(onClick = { if (state.dueDate == null) showDate = true else showTime = true }, leadingIcon = { Icon(Icons.Outlined.Schedule, null, Modifier.size(16.dp)) },
+                        label = { Text(state.dueMinutes?.let { DateFormatting.time(it, persian) } ?: t(persian, "ساعت", "Time")) })
+                    AssistChip(onClick = { detailsOpen = true }, leadingIcon = { Icon(Icons.Outlined.Flag, null, Modifier.size(16.dp)) },
+                        label = { Text(priorityLabel(state.priority, persian)) })
+                    AssistChip(onClick = { detailsOpen = true }, leadingIcon = { Icon(Icons.Outlined.Folder, null, Modifier.size(16.dp)) },
+                        label = { Text(state.projects.firstOrNull { it.id == state.projectId }?.name ?: t(persian, "پروژه", "Project"), maxLines = 1) })
+                }
+                TextButton(onClick = { detailsOpen = !detailsOpen }, modifier = Modifier.fillMaxWidth()) {
+                    Icon(if (detailsOpen) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore, null)
+                    Spacer(Modifier.width(6.dp))
+                    Text(if (detailsOpen) t(persian, "بستن جزئیات", "Hide details") else t(persian, "جزئیات بیشتر", "More details"))
+                }
+            }
+            if (taskId != 0L || detailsOpen) {
             OutlinedTextField(
                 value = state.notes,
                 onValueChange = vm::setNotes,
@@ -157,6 +202,11 @@ fun TaskEditorSheet(
                     Icon(Icons.Outlined.Schedule, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(6.dp))
                     Text(state.dueMinutes?.let { DateFormatting.time(it, persian) } ?: "--:--")
+                }
+                if (state.dueMinutes != null) {
+                    IconButton(onClick = { vm.setTime(null) }) {
+                        Icon(Icons.Outlined.Close, contentDescription = t(persian, "حذف ساعت", "Clear time"), modifier = Modifier.size(18.dp))
+                    }
                 }
             }
 
@@ -186,25 +236,68 @@ fun TaskEditorSheet(
                 }
             }
 
+            TagPicker(
+                tags = state.allTags,
+                selected = state.tagIds,
+                persian = persian,
+                onToggle = vm::toggleTag,
+                onCreate = vm::createTag
+            )
+
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.Outlined.NotificationsActive, contentDescription = null)
                 Spacer(Modifier.width(10.dp))
                 Column(Modifier.weight(1f)) {
-                    Text(t(persian, "یادآوری", "Reminder"), style = MaterialTheme.typography.bodyLarge)
                     Text(
-                        t(
-                            persian,
-                            "در تاریخ و ساعت مقرر اعلان می‌شود",
-                            "Notifies you at the due date and time"
-                        ),
+                        if (settings.alarmStyle == "alarm") t(persian, "آلارم زنگ‌دار", "Ringing alarm")
+                        else t(persian, "یادآوری", "Reminder"),
+                        style = MaterialTheme.typography.bodyLarge
+                    )
+                    Text(
+                        when {
+                            state.dueDate == null -> t(persian, "اول تاریخ را انتخاب کن", "Pick a date first")
+                            state.dueMinutes == null -> t(persian, "برای آلارم، ساعت را انتخاب کن", "Pick a time to get an alarm")
+                            state.reminderAt != null -> t(persian, "زنگ: ", "Rings: ") +
+                                DateFormatting.relativeDay(java.time.Instant.ofEpochMilli(state.reminderAt!!).atZone(java.time.ZoneId.systemDefault()).toLocalDate().toEpochDay(), persian) +
+                                " " + DateFormatting.time(java.time.Instant.ofEpochMilli(state.reminderAt!!).atZone(java.time.ZoneId.systemDefault()).toLocalTime().let { it.hour * 60 + it.minute }, persian)
+                            else -> t(persian, "خاموش", "Off")
+                        },
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
                 Switch(
                     checked = state.reminderEnabled,
-                    onCheckedChange = vm::setReminder,
+                    onCheckedChange = { on ->
+                        vm.setReminder(on)
+                        if (on) {
+                            requestReminderPermissions()
+                            if (state.dueMinutes == null) showTime = true
+                        }
+                    },
                     enabled = state.dueDate != null
+                )
+            }
+            if (state.reminderEnabled && state.dueMinutes != null) {
+                Row(
+                    Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    ReminderMath.OFFSETS.forEach { offset ->
+                        FilterChip(
+                            selected = state.reminderOffset == offset,
+                            onClick = { vm.setReminderOffset(offset) },
+                            label = { Text(offsetLabel(offset, persian), style = MaterialTheme.typography.labelMedium) }
+                        )
+                    }
+                }
+            }
+            if (state.reminderEnabled && state.reminderInPast) {
+                Text(
+                    t(persian, "⚠ این زمان گذشته است؛ آلارم زنگ نمی‌زند. تاریخ یا ساعت را تغییر بده.",
+                        "⚠ This time has passed, so the alarm will not ring. Change the date or time."),
+                    color = MaterialTheme.colorScheme.error,
+                    style = MaterialTheme.typography.bodySmall
                 )
             }
 
@@ -285,6 +378,8 @@ fun TaskEditorSheet(
                 }
             }
 
+            } // details
+
             Spacer(Modifier.height(4.dp))
             Button(
                 onClick = vm::save,
@@ -319,7 +414,7 @@ fun TaskEditorSheet(
         )
         AlertDialog(
             onDismissRequest = { showTime = false },
-            title = { Text(t(persian, "ساعت یادآوری", "Reminder time")) },
+            title = { Text(t(persian, "ساعت", "Time")) },
             text = { TimePicker(state = pickerState) },
             confirmButton = {
                 TextButton(onClick = {
@@ -343,6 +438,13 @@ fun TaskEditorSheet(
             onDismiss = { showDelete = false }
         )
     }
+}
+
+fun offsetLabel(offset: Int, persian: Boolean): String = when {
+    offset == 0 -> t(persian, "سر وقت", "On time")
+    offset % 1440 == 0 -> t(persian, "${ir.roozaneh.app.core.PersianText.number(offset / 1440, true)} روز قبل", "${offset / 1440}d before")
+    offset % 60 == 0 -> t(persian, "${ir.roozaneh.app.core.PersianText.number(offset / 60, true)} ساعت قبل", "${offset / 60}h before")
+    else -> t(persian, "${ir.roozaneh.app.core.PersianText.number(offset, true)} دقیقه قبل", "${offset}m before")
 }
 
 @Composable
@@ -423,81 +525,81 @@ fun TaskDateDialog(
     persian: Boolean,
     onDismiss: () -> Unit,
     onPick: (Long?) -> Unit
-) {
-    val today = LocalDate.now().toEpochDay()
-    val base = currentDay ?: today
-    val baseDate = LocalDate.ofEpochDay(base)
-    val j = Jalali.toJalali(baseDate.year, baseDate.monthValue, baseDate.dayOfMonth)
+) = ir.roozaneh.app.ui.components.CalendarDatePickerDialog(currentDay, jalali, persian, onDismiss, onPick)
 
-    var year by remember { mutableStateOf((if (jalali) j[0] else baseDate.year).toString()) }
-    var month by remember { mutableStateOf((if (jalali) j[1] else baseDate.monthValue).toString()) }
-    var day by remember { mutableStateOf((if (jalali) j[2] else baseDate.dayOfMonth).toString()) }
-    var error by remember { mutableStateOf<String?>(null) }
 
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(t(persian, "انتخاب تاریخ", "Pick a date")) },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text(
-                    text = t(
-                        persian,
-                        if (jalali) "تاریخ شمسی" else "تاریخ میلادی",
-                        if (jalali) "Jalali date" else "Gregorian date"
-                    ),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(
-                        value = year, onValueChange = { year = it.filter(Char::isDigit) },
-                        label = { Text(t(persian, "سال", "Year")) },
-                        modifier = Modifier.weight(1.2f),
-                        singleLine = true
-                    )
-                    OutlinedTextField(
-                        value = month, onValueChange = { month = it.filter(Char::isDigit) },
-                        label = { Text(t(persian, "ماه", "Month")) },
-                        modifier = Modifier.weight(1f),
-                        singleLine = true
-                    )
-                    OutlinedTextField(
-                        value = day, onValueChange = { day = it.filter(Char::isDigit) },
-                        label = { Text(t(persian, "روز", "Day")) },
-                        modifier = Modifier.weight(1f),
-                        singleLine = true
-                    )
-                }
-                if (error != null) {
-                    Text(error!!, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
-                }
-            }
-        },
-        confirmButton = {
-            TextButton(onClick = {
-                val y = year.toIntOrNull()
-                val m = month.toIntOrNull()
-                val d = day.toIntOrNull()
-                if (y == null || m == null || d == null) {
-                    error = t(persian, "تاریخ نامعتبر است", "Invalid date")
-                    return@TextButton
-                }
-                val epoch = try {
-                    if (jalali) {
-                        val g = Jalali.toGregorian(y, m, d)
-                        LocalDate.of(g[0], g[1], g[2]).toEpochDay()
-                    } else {
-                        LocalDate.of(y, m, d).toEpochDay()
-                    }
-                } catch (_: Exception) {
-                    error = t(persian, "تاریخ نامعتبر است", "Invalid date")
-                    return@TextButton
-                }
-                onPick(epoch)
-            }) { Text(t(persian, "تأیید", "OK")) }
-        },
-        dismissButton = {
-            TextButton(onClick = { onPick(null) }) { Text(t(persian, "حذف تاریخ", "Clear date")) }
+@Composable
+private fun SmartParsePreview(title: String, persian: Boolean, jalali: Boolean, onApply: () -> Unit) {
+    val parsed = remember(title) { ir.roozaneh.app.core.parse.QuickParser.parse(title, LocalDate.now().toEpochDay()) }
+    if (!parsed.hasAnything) return
+    val parts = buildList {
+        parsed.dueDate?.let { add(if (kotlin.math.abs(it - LocalDate.now().toEpochDay()) <= 1) DateFormatting.relativeDay(it, persian) else DateFormatting.weekday(it, persian) + " " + DateFormatting.full(it, persian, jalali)) }
+        parsed.dueMinutes?.let { add(DateFormatting.time(it, persian)) }
+        parsed.priority?.let { add(priorityLabel(it, persian)) }
+        parsed.recurrence?.let {
+            add(when (it) { 1 -> t(persian, "هر روز", "daily"); 2 -> t(persian, "هر هفته", "weekly"); 3 -> t(persian, "هر ماه", "monthly"); else -> t(persian, "هر سال", "yearly") })
         }
-    )
+        parsed.project?.let { add("@$it") }
+        parsed.tags.forEach { add("#$it") }
+    }
+    androidx.compose.material3.Surface(
+        shape = RoundedCornerShape(12.dp),
+        color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.6f)
+    ) {
+        Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(Icons.Outlined.AutoAwesome, null, modifier = Modifier.size(16.dp), tint = MaterialTheme.colorScheme.primary)
+            Spacer(Modifier.width(8.dp))
+            Text(parts.joinToString(" · "), style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
+            TextButton(onClick = onApply) { Text(t(persian, "اعمال", "Apply")) }
+        }
+    }
+}
+
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+private fun TagPicker(
+    tags: List<ir.roozaneh.app.data.local.TagEntity>,
+    selected: Set<Long>,
+    persian: Boolean,
+    onToggle: (Long) -> Unit,
+    onCreate: (String) -> Unit
+) {
+    var adding by remember { mutableStateOf(false) }
+    var draft by remember { mutableStateOf("") }
+    SectionTitle(t(persian, "برچسب‌ها", "Tags"))
+    androidx.compose.foundation.layout.FlowRow(
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp)
+    ) {
+        tags.forEach { tag ->
+            FilterChip(
+                selected = tag.id in selected,
+                onClick = { onToggle(tag.id) },
+                label = { Text("#" + tag.name) },
+                leadingIcon = {
+                    Box(Modifier.size(8.dp).clip(CircleShape).background(androidx.compose.ui.graphics.Color(tag.color)))
+                }
+            )
+        }
+        androidx.compose.material3.AssistChip(
+            onClick = { adding = !adding },
+            label = { Text(t(persian, "+ برچسب جدید", "+ New tag")) }
+        )
+    }
+    if (adding) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            OutlinedTextField(
+                value = draft,
+                onValueChange = { draft = it },
+                singleLine = true,
+                modifier = Modifier.weight(1f),
+                placeholder = { Text(t(persian, "نام برچسب", "Tag name")) },
+                shape = RoundedCornerShape(12.dp)
+            )
+            TextButton(
+                onClick = { onCreate(draft); draft = ""; adding = false },
+                enabled = draft.isNotBlank()
+            ) { Text(t(persian, "افزودن", "Add")) }
+        }
+    }
 }

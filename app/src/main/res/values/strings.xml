@@ -3,4 +3,10 @@
     <string name="app_name">Roozaneh</string>
     <string name="widget_name">Roozaneh · Today</string>
     <string name="widget_description">Today\'s tasks at a glance</string>
+    <string name="channel_alarm">Task alarms (ringing)</string>
+    <string name="channel_alarm_desc">Rings like an alarm clock until you mark the task done, snooze or dismiss it.</string>
+    <string name="channel_reminders">Task reminders</string>
+    <string name="channel_reminders_desc">Standard reminder notifications.</string>
+    <string name="channel_digest">Daily summary</string>
+    <string name="channel_focus">Focus timer</string>
 </resources>

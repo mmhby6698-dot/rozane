@@ -1,5 +1,13 @@
 package ir.roozaneh.app.ui.components
 
+import androidx.compose.ui.graphics.graphicsLayer
+
+import androidx.compose.foundation.layout.fillMaxHeight
+
+import androidx.compose.foundation.border
+
+import androidx.compose.animation.animateContentSize
+
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.BorderStroke
@@ -83,8 +91,16 @@ fun SectionTitle(text: String, modifier: Modifier = Modifier, trailing: (@Compos
 @Composable
 fun EmptyState(icon: ImageVector, title: String, subtitle: String, modifier: Modifier = Modifier, actionLabel: String? = null, onAction: (() -> Unit)? = null) {
     Column(modifier = modifier.fillMaxWidth().padding(vertical = 40.dp, horizontal = 24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-        Box(modifier = Modifier.size(64.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primaryContainer), contentAlignment = Alignment.Center) {
-            Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.onPrimaryContainer)
+        Box(
+            modifier = Modifier.size(96.dp).clip(CircleShape).background(
+                androidx.compose.ui.graphics.Brush.linearGradient(ir.roozaneh.app.ui.theme.LocalBrand.current.gradient.map { it.copy(alpha = 0.22f) })
+            ),
+            contentAlignment = Alignment.Center
+        ) {
+            Box(
+                Modifier.size(60.dp).clip(CircleShape).background(androidx.compose.ui.graphics.Brush.linearGradient(ir.roozaneh.app.ui.theme.LocalBrand.current.gradient)),
+                contentAlignment = Alignment.Center
+            ) { Icon(icon, contentDescription = null, tint = Color.White, modifier = Modifier.size(30.dp)) }
         }
         Spacer(Modifier.height(16.dp))
         Text(title, style = MaterialTheme.typography.titleMedium, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
@@ -140,16 +156,25 @@ fun TaskCard(
     projectColor: Long? = null
 ) {
     val done = item.task.status == 1
-    val checkboxBg by animateColorAsState(if (done) MaterialTheme.colorScheme.primary else Color.Transparent, label = "checkbox")
+    val accent = projectColor?.let { Color(it) } ?: priorityColor(item.task.priority)
+    val checkboxBg by animateColorAsState(if (done) accent else Color.Transparent, label = "checkbox")
+    val checkScale by androidx.compose.animation.core.animateFloatAsState(
+        if (done) 1f else 0.6f,
+        androidx.compose.animation.core.spring(dampingRatio = 0.4f, stiffness = 500f), label = "checkScale"
+    )
+    val haptics = androidx.compose.ui.platform.LocalHapticFeedback.current
     val cardColor = if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface
 
     Card(
-        modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(16.dp),
+        modifier = modifier.fillMaxWidth().animateContentSize(),
+        shape = RoundedCornerShape(18.dp),
         colors = CardDefaults.cardColors(containerColor = cardColor),
-        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
-        border = BorderStroke(1.dp, if (selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.45f) else MaterialTheme.colorScheme.outline.copy(alpha = 0.15f))
+        elevation = CardDefaults.cardElevation(defaultElevation = if (done) 0.dp else 2.dp),
+        border = if (selected) BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.45f)) else null
     ) {
+      Row(Modifier.height(androidx.compose.foundation.layout.IntrinsicSize.Min)) {
+        // colored accent strip (project color, otherwise priority)
+        Box(Modifier.width(5.dp).fillMaxHeight().background(accent.copy(alpha = if (done) 0.3f else 1f)))
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -166,11 +191,15 @@ fun TaskCard(
                     .size(28.dp)
                     .clip(CircleShape)
                     .background(checkboxBg)
-                    .clickable { onToggle() },
+                    .border(2.dp, accent, CircleShape)
+                    .clickable {
+                        haptics.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
+                        onToggle()
+                    },
                 contentAlignment = Alignment.Center
             ) {
                 if (done) {
-                    Icon(Icons.Filled.Check, contentDescription = null, tint = MaterialTheme.colorScheme.onPrimary, modifier = Modifier.size(16.dp))
+                    Icon(Icons.Filled.Check, contentDescription = null, tint = Color.White, modifier = Modifier.size(16.dp).graphicsLayer(scaleX = checkScale, scaleY = checkScale))
                 }
             }
             Spacer(Modifier.width(14.dp))
@@ -205,6 +234,7 @@ fun TaskCard(
                 }
             }
         }
+      }
     }
 }
 

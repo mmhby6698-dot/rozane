@@ -225,37 +225,6 @@ data class ReportData(
     val projectStats: List<Pair<ProjectEntity, ProjectStats>> = emptyList()
 )
 
-class ReportsViewModel(private val container: AppContainer) : ViewModel() {
-
-    private val today = LocalDate.now().toEpochDay()
-
-    val data: StateFlow<ReportData> = container.tasks.observeDaily(today - 29, today)
-        .map { counts ->
-            val days = (0..29).map { offset ->
-                val day = today - 29 + offset
-                day to (counts.firstOrNull { it.day == day }?.done ?: 0)
-            }
-            ReportData(daily = days)
-        }
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), ReportData())
-
-    val allTasks: StateFlow<List<TaskWithTags>> = container.tasks.observeAll()
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
-
-    val projectStats: StateFlow<Map<Long, ProjectStats>> = container.tasks.observeProjectStats(today)
-        .map { it.associateBy { p -> p.projectId } }
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyMap())
-
-    val projects: StateFlow<List<ProjectEntity>> = container.projects.observe()
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
-
-    val habits: StateFlow<List<HabitEntity>> = container.habits.observe()
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
-
-    val todayLogs: StateFlow<List<HabitLogEntity>> = container.habits.observeLogs(today, today)
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
-}
-
 class SearchViewModel(private val container: AppContainer) : ViewModel() {
 
     private val _query = MutableStateFlow("")
@@ -388,7 +357,7 @@ class RemindersViewModel(private val container: AppContainer) : ViewModel() {
 
     fun cancelReminder(taskId: Long) {
         viewModelScope.launch {
-            container.database.taskDao().setRemindAt(taskId, null)
+            container.database.taskDao().clearReminder(taskId)
             container.reminders.cancel(taskId)
             refresh()
         }

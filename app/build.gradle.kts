@@ -1,3 +1,5 @@
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
@@ -5,6 +7,14 @@ plugins {
     id("org.jetbrains.kotlin.plugin.serialization")
     id("com.google.devtools.ksp")
 }
+
+val localProps = Properties().apply {
+    val f = rootProject.file("local.properties")
+    if (f.exists()) f.inputStream().use { load(it) }
+}
+fun secret(name: String): String? =
+    (localProps.getProperty(name) ?: System.getenv(name))?.takeIf { it.isNotBlank() }
+val releaseStore = secret("ROOZANEH_STORE_FILE")
 
 android {
     namespace = "ir.roozaneh.app"
@@ -14,30 +24,37 @@ android {
         applicationId = "ir.roozaneh.app"
         minSdk = 29
         targetSdk = 35
-        versionCode = 1
-        versionName = "1.0.0"
+        versionCode = 4
+        versionName = "2.0.1"
         vectorDrawables.useSupportLibrary = true
         ksp {
             arg("room.schemaLocation", "$projectDir/schemas")
         }
     }
 
+    // Release signing is read from local.properties or environment variables and is
+    // never committed. Keys: ROOZANEH_STORE_FILE, ROOZANEH_STORE_PASSWORD,
+    // ROOZANEH_KEY_ALIAS, ROOZANEH_KEY_PASSWORD. Without them the release build falls
+    // back to the debug key so CI and local builds still work.
+
     signingConfigs {
-        create("release") {
-            // Debug-style local keystore so that a installable, self-signed release APK can be produced.
-            storeFile = file("roozaneh-release.jks")
-            storePassword = "roozaneh"
-            keyAlias = "roozaneh"
-            keyPassword = "roozaneh"
+        if (releaseStore != null) {
+            create("release") {
+                storeFile = file(releaseStore)
+                storePassword = secret("ROOZANEH_STORE_PASSWORD")
+                keyAlias = secret("ROOZANEH_KEY_ALIAS")
+                keyPassword = secret("ROOZANEH_KEY_PASSWORD")
+            }
         }
     }
 
     buildTypes {
         release {
-            isMinifyEnabled = false
-            isShrinkResources = false
+            isMinifyEnabled = true
+            isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
-            signingConfig = signingConfigs.getByName("release")
+            signingConfig = if (releaseStore != null) signingConfigs.getByName("release")
+            else signingConfigs.getByName("debug")
         }
     }
 
@@ -55,10 +72,24 @@ android {
         buildConfig = true
     }
 
+    testOptions {
+        unitTests.isIncludeAndroidResources = true
+        unitTests.isReturnDefaultValues = true
+    }
+
+    sourceSets {
+        // Room schemas are needed by MigrationTestHelper in Robolectric unit tests, which read
+        // the debug variant's assets (a few KB; release APKs are unaffected).
+        getByName("debug").assets.srcDir("$projectDir/schemas")
+    }
+
     packaging {
         resources.excludes += setOf("/META-INF/{AL2.0,LGPL2.1}")
     }
 }
+
+// Schemas are produced by KSP; make sure they exist before assets are merged for tests.
+tasks.matching { it.name == "mergeDebugAssets" }.configureEach { dependsOn("kspDebugKotlin") }
 
 dependencies {
     val composeBom = platform("androidx.compose:compose-bom:2024.10.01")
@@ -95,6 +126,10 @@ dependencies {
 
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.9.0")
+    testImplementation("org.robolectric:robolectric:4.14.1")
+    testImplementation("androidx.test:core-ktx:1.6.1")
+    testImplementation("androidx.test.ext:junit:1.2.1")
+    testImplementation("androidx.room:room-testing:2.6.1")
     androidTestImplementation("androidx.test.ext:junit:1.2.1")
     androidTestImplementation("androidx.compose.ui:ui-test-junit4")
 }

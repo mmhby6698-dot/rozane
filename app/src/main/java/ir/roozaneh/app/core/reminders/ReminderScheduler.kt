@@ -1,148 +1,147 @@
 package ir.roozaneh.app.core.reminders
 
-import android.Manifest
 import android.app.AlarmManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
-import android.content.pm.PackageManager
+import android.net.Uri
 import android.os.Build
 import android.provider.Settings
-import androidx.core.content.ContextCompat
-import ir.roozaneh.app.data.local.TaskEntity
+import ir.roozaneh.app.MainActivity
 import java.util.Calendar
 
 /**
- * Reliable reminder scheduling.
- * Requests exact-alarm permission when needed and falls back gracefully.
+ * Schedules task / habit alarms with AlarmManager.
+ *
+ * - Every alarm has its own Intent action + data URI, so PendingIntents of different
+ *   kinds or ids can never replace each other (request codes alone used to collide).
+ * - Exact alarms use [AlarmManager.setAlarmClock] (alarm-clock style, most resistant to
+ *   Doze and OEM battery savers) or setExactAndAllowWhileIdle; if exact alarms are not
+ *   allowed we fall back to an inexact while-idle alarm instead of failing silently.
  */
 class ReminderScheduler(private val context: Context) {
 
     private val alarmManager: AlarmManager =
         context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
 
-    fun canScheduleExact(): Boolean {
-        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            alarmManager.canScheduleExactAlarms()
-        } else true
-    }
+    /** "alarm" or "notification"; kept in sync by RoozanehApp from settings. */
+    @Volatile
+    var alarmStyle: String = "alarm"
 
-    /** Opens the system screen so the user can grant exact alarms. */
-    fun requestExactAlarmPermission() {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && !canScheduleExact()) {
-            val intent = Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM).apply {
-                data = android.net.Uri.parse("package:${context.packageName}")
-                flags = Intent.FLAG_ACTIVITY_NEW_TASK
-            }
-            runCatching { context.startActivity(intent) }
-        }
-    }
+    fun canScheduleExact(): Boolean =
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) alarmManager.canScheduleExactAlarms() else true
+
+    /** Intent for the system screen where the user grants exact alarms (Android 12+). */
+    fun exactAlarmSettingsIntent(): Intent? =
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, Uri.parse("package:${context.packageName}"))
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        } else null
 
     fun schedule(taskId: Long, title: String, body: String, atMillis: Long) {
-        if (atMillis <= System.currentTimeMillis()) return
-
-        val intent = Intent(context, ReminderReceiver::class.java).apply {
-            putExtra(EXTRA_ID, taskId)
+        val intent = fireIntent(KIND_TASK, taskId).apply {
             putExtra(EXTRA_TITLE, title)
             putExtra(EXTRA_BODY, body)
+            putExtra(EXTRA_AT, atMillis)
         }
-        val pending = PendingIntent.getBroadcast(
-            context,
-            taskId.toInt(),
-            intent,
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-        )
-
-        try {
-            if (canScheduleExact()) {
-                alarmManager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, atMillis, pending)
-            } else {
-                // Fallback: still wake the device, just not guaranteed exact
-                alarmManager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, atMillis, pending)
-            }
-        } catch (_: SecurityException) {
-            alarmManager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, atMillis, pending)
-        }
+        setAlarm(atMillis.coerceAtLeast(System.currentTimeMillis() + 1_000), pending(intent, ReminderMath.taskCode(taskId)))
     }
 
-    fun scheduleHabit(habitId: Long, name: String, minutesOfDay: Int) {
-        val now = java.time.LocalDateTime.now()
-        var next = now.toLocalDate().atTime(minutesOfDay / 60, minutesOfDay % 60)
-        if (!next.isAfter(now)) next = next.plusDays(1)
-        val atMillis = next.atZone(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli()
+    fun cancel(taskId: Long) = cancelPending(fireIntent(KIND_TASK, taskId), ReminderMath.taskCode(taskId))
 
-        val intent = Intent(context, ReminderReceiver::class.java).apply {
-            putExtra(EXTRA_KIND, KIND_HABIT)
-            putExtra(EXTRA_ID, habitId)
+    /** Schedules the next occurrence of a habit reminder on one of its weekdays. */
+    fun scheduleHabit(habitId: Long, name: String, minutesOfDay: Int, daysMask: Int = 0b1111111) {
+        val at = ReminderMath.nextHabitFire(daysMask, minutesOfDay, System.currentTimeMillis()) ?: run {
+            cancelHabit(habitId); return
+        }
+        val intent = fireIntent(KIND_HABIT, habitId).apply {
             putExtra(EXTRA_TITLE, name)
             putExtra(EXTRA_MINUTES, minutesOfDay)
+            putExtra(EXTRA_DAYS, daysMask)
+            putExtra(EXTRA_AT, at)
         }
-        val pending = PendingIntent.getBroadcast(
-            context,
-            (100_000 + habitId).toInt(),
-            intent,
+        setAlarm(at, pending(intent, ReminderMath.habitCode(habitId)))
+    }
+
+    fun cancelHabit(habitId: Long) = cancelPending(fireIntent(KIND_HABIT, habitId), ReminderMath.habitCode(habitId))
+
+    /** One-off snoozed habit reminder that does not affect the habit's regular schedule. */
+    fun scheduleHabitSnooze(habitId: Long, name: String, atMillis: Long) {
+        val intent = fireIntent(KIND_HABIT_SNOOZE, habitId).apply {
+            putExtra(EXTRA_TITLE, name)
+            putExtra(EXTRA_AT, atMillis)
+        }
+        setAlarm(atMillis, pending(intent, ReminderMath.habitCode(habitId) xor 0x0800_0000))
+    }
+
+    /** Real end-to-end test: goes through AlarmManager → receiver → alarm notification. */
+    fun scheduleTest(delayMs: Long, title: String, body: String) {
+        val at = System.currentTimeMillis() + delayMs
+        val intent = fireIntent(KIND_TEST, 0).apply {
+            putExtra(EXTRA_TITLE, title)
+            putExtra(EXTRA_BODY, body)
+            putExtra(EXTRA_AT, at)
+        }
+        setAlarm(at, pending(intent, ReminderMath.TEST_CODE))
+    }
+
+    private fun fireIntent(kind: String, id: Long): Intent =
+        Intent(context, ReminderReceiver::class.java).apply {
+            action = ACTION_FIRE
+            data = Uri.parse("roozaneh://$kind/$id")
+            putExtra(EXTRA_KIND, kind)
+            putExtra(EXTRA_ID, id)
+        }
+
+    private fun pending(intent: Intent, code: Int): PendingIntent =
+        PendingIntent.getBroadcast(
+            context, code, intent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
 
+    private fun cancelPending(intent: Intent, code: Int) {
+        val existing = PendingIntent.getBroadcast(
+            context, code, intent,
+            PendingIntent.FLAG_NO_CREATE or PendingIntent.FLAG_IMMUTABLE
+        ) ?: return
+        alarmManager.cancel(existing)
+        existing.cancel()
+    }
+
+    private fun setAlarm(atMillis: Long, operation: PendingIntent) {
         try {
             if (canScheduleExact()) {
-                alarmManager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, atMillis, pending)
+                if (alarmStyle == "alarm") {
+                    val show = PendingIntent.getActivity(
+                        context, 0,
+                        Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+                    )
+                    alarmManager.setAlarmClock(AlarmManager.AlarmClockInfo(atMillis, show), operation)
+                } else {
+                    alarmManager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, atMillis, operation)
+                }
             } else {
-                alarmManager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, atMillis, pending)
+                alarmManager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, atMillis, operation)
             }
         } catch (_: SecurityException) {
-            alarmManager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, atMillis, pending)
-        }
-    }
-
-    fun cancelHabit(habitId: Long) {
-        val intent = Intent(context, ReminderReceiver::class.java)
-        val pending = PendingIntent.getBroadcast(
-            context,
-            (100_000 + habitId).toInt(),
-            intent,
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-        )
-        alarmManager.cancel(pending)
-        pending.cancel()
-    }
-
-    fun cancel(taskId: Long) {
-        val intent = Intent(context, ReminderReceiver::class.java)
-        val pending = PendingIntent.getBroadcast(
-            context,
-            taskId.toInt(),
-            intent,
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-        )
-        alarmManager.cancel(pending)
-        pending.cancel()
-    }
-
-    suspend fun rescheduleAll(tasks: List<TaskEntity>) {
-        tasks.forEach { task ->
-            val remindAt = task.remindAt ?: return@forEach
-            if (remindAt > System.currentTimeMillis()) {
-                schedule(task.id, task.title, task.notes, remindAt)
-            }
+            alarmManager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, atMillis, operation)
         }
     }
 
     companion object {
+        const val ACTION_FIRE = "ir.roozaneh.app.action.FIRE_REMINDER"
         const val EXTRA_KIND = "extra_kind"
         const val EXTRA_MINUTES = "extra_minutes"
+        const val EXTRA_DAYS = "extra_days"
+        const val EXTRA_AT = "extra_at"
+        const val KIND_TASK = "task"
         const val KIND_HABIT = "habit"
-        const val EXTRA_ID = "extra_task_id"
+        const val KIND_TEST = "test"
+        const val KIND_HABIT_SNOOZE = "habit_snooze"
+        const val EXTRA_ID = "extra_id"
         const val EXTRA_TITLE = "extra_title"
         const val EXTRA_BODY = "extra_body"
-
-        fun reminderMillis(dueDate: Long?, dueMinutes: Int?): Long? {
-            if (dueDate == null) return null
-            val zone = java.time.ZoneId.systemDefault()
-            val minutes = dueMinutes ?: (9 * 60)
-            val local = java.time.LocalDate.ofEpochDay(dueDate).atTime(minutes / 60, minutes % 60)
-            return local.atZone(zone).toInstant().toEpochMilli()
-        }
 
         fun nextOccurrence(dueDate: Long, recurrence: Int): Long {
             val base = java.time.LocalDate.ofEpochDay(dueDate)
@@ -164,9 +163,7 @@ class ReminderScheduler(private val context: Context) {
                 set(Calendar.SECOND, 0)
                 set(Calendar.MILLISECOND, 0)
             }
-            if (target.timeInMillis <= cal.timeInMillis) {
-                target.add(Calendar.DAY_OF_YEAR, 1)
-            }
+            if (target.timeInMillis <= cal.timeInMillis) target.add(Calendar.DAY_OF_YEAR, 1)
             return target.timeInMillis
         }
     }

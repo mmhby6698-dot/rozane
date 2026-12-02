@@ -29,7 +29,14 @@ data class AppSettings(
     val biometricEnabled: Boolean = false,
     val lastBackupAt: Long = 0,
     val seeded: Boolean = false,
-    val onboardingDone: Boolean = false
+    val onboardingDone: Boolean = false,
+    /** "alarm" = rings like an alarm clock until dismissed, "notification" = normal notification. */
+    val alarmStyle: String = "alarm",
+    val snoozeMinutes: Int = 10,
+    /** Minutes before the due time used for new reminders. */
+    val defaultReminderOffset: Int = 0,
+    val focusMinutes: Int = 25,
+    val breakMinutes: Int = 5
 )
 
 class SettingsRepository(private val context: Context) {
@@ -50,6 +57,11 @@ class SettingsRepository(private val context: Context) {
         val lastBackup = longPreferencesKey("last_backup")
         val seeded = booleanPreferencesKey("seeded")
         val onboarding = booleanPreferencesKey("onboarding")
+        val alarmStyle = stringPreferencesKey("alarm_style")
+        val snooze = intPreferencesKey("snooze_minutes")
+        val reminderOffset = intPreferencesKey("default_reminder_offset")
+        val focus = intPreferencesKey("focus_minutes")
+        val breakMin = intPreferencesKey("break_minutes")
     }
 
     val settings: Flow<AppSettings> = context.settingsDataStore.data.map { p ->
@@ -68,7 +80,12 @@ class SettingsRepository(private val context: Context) {
             biometricEnabled = p[Keys.biometric] ?: false,
             lastBackupAt = p[Keys.lastBackup] ?: 0,
             seeded = p[Keys.seeded] ?: false,
-            onboardingDone = p[Keys.onboarding] ?: false
+            onboardingDone = p[Keys.onboarding] ?: false,
+            alarmStyle = p[Keys.alarmStyle] ?: "alarm",
+            snoozeMinutes = p[Keys.snooze] ?: 10,
+            defaultReminderOffset = p[Keys.reminderOffset] ?: 0,
+            focusMinutes = p[Keys.focus] ?: 25,
+            breakMinutes = p[Keys.breakMin] ?: 5
         )
     }
 
@@ -91,6 +108,12 @@ class SettingsRepository(private val context: Context) {
     suspend fun setLastBackup(at: Long) = put { it[Keys.lastBackup] = at }
     suspend fun setSeeded(value: Boolean) = put { it[Keys.seeded] = value }
     suspend fun setOnboardingDone(value: Boolean) = put { it[Keys.onboarding] = value }
+
+    suspend fun setAlarmStyle(value: String) = put { it[Keys.alarmStyle] = value }
+    suspend fun setSnoozeMinutes(value: Int) = put { it[Keys.snooze] = value }
+    suspend fun setDefaultReminderOffset(value: Int) = put { it[Keys.reminderOffset] = value }
+    suspend fun setFocusMinutes(value: Int) = put { it[Keys.focus] = value }
+    suspend fun setBreakMinutes(value: Int) = put { it[Keys.breakMin] = value }
 
     private suspend fun put(block: (androidx.datastore.preferences.core.MutablePreferences) -> Unit) {
         context.settingsDataStore.edit { block(it) }

@@ -35,11 +35,17 @@ class RoozanehApp : Application() {
         Notifier.ensureChannels(this)
 
         scope.launch {
-            container.settings.settings.collect { currentSettings = it }
+            container.settings.settings.collect {
+                val styleChanged = it.alarmStyle != container.reminders.alarmStyle
+                currentSettings = it
+                container.reminders.alarmStyle = it.alarmStyle
+                if (styleChanged) runCatching { container.tasks.rescheduleAll() }
+            }
         }
         scope.launch {
             container.templates.seedBuiltInsIfNeeded()
             runCatching { container.tasks.rescheduleAll() }
+            runCatching { container.habits.rescheduleReminders() }
             scheduleDigest()
         }
     }

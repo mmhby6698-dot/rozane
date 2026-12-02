@@ -3,4 +3,10 @@
     <string name="app_name">روزانه</string>
     <string name="widget_name">روزانه · امروز</string>
     <string name="widget_description">وظایف امروز در یک نگاه</string>
+    <string name="channel_alarm">آلارم کارها (زنگ‌دار)</string>
+    <string name="channel_alarm_desc">مثل ساعت زنگ‌دار زنگ می‌زند تا وقتی کار را انجام‌شده، چرت یا رد کنی.</string>
+    <string name="channel_reminders">یادآوری کارها</string>
+    <string name="channel_reminders_desc">اعلان یادآوری معمولی.</string>
+    <string name="channel_digest">خلاصه روزانه</string>
+    <string name="channel_focus">تایمر تمرکز</string>
 </resources>

@@ -24,7 +24,7 @@ android {
         applicationId = "ir.roozaneh.app"
         minSdk = 29
         targetSdk = 35
-        versionCode = 2
+        versionCode = 3
         versionName = "2.0.0"
         vectorDrawables.useSupportLibrary = true
         ksp {

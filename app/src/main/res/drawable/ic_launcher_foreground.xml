@@ -4,25 +4,20 @@
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <!-- Soft background circle -->
+    <!-- Sunrise rays -->
     <path
-        android:fillColor="#6C5CE7"
-        android:pathData="M54,54m-40,0a40,40 0,1 1,80 0a40,40 0,1 1,-80 0" />
-    <!-- Simplified rays -->
+        android:fillColor="#FFDA6E"
+        android:pathData="M 56.5,36.8 L 56.5,26 A 2.5,2.5 0 0 0 51.5,26 L 51.5,36.8 A 2.5,2.5 0 0 0 56.5,36.8 Z M 65.67,40.88 L 70.6,32.99 A 2.2,2.2 0 0 0 66.87,30.66 L 61.94,38.55 A 2.2,2.2 0 0 0 65.67,40.88 Z M 46.06,38.55 L 41.13,30.66 A 2.2,2.2 0 0 0 37.4,32.99 L 42.33,40.88 A 2.2,2.2 0 0 0 46.06,38.55 Z M 71.49,48.25 L 77.85,44.87 A 1.9,1.9 0 0 0 76.06,41.52 L 69.71,44.9 A 1.9,1.9 0 0 0 71.49,48.25 Z M 38.29,44.9 L 31.94,41.52 A 1.9,1.9 0 0 0 30.15,44.87 L 36.51,48.25 A 1.9,1.9 0 0 0 38.29,44.9 Z" />
+    <!-- Sun disc -->
     <path
-        android:fillColor="#FFFFFF"
-        android:pathData="M54,22 L56,30 L54,28 L52,30 Z" />
+        android:fillColor="#FFD056"
+        android:pathData="M 37,55.4 A 17,17 0 1 0 71,55.4 A 17,17 0 1 0 37,55.4 Z" />
+    <!-- Day-arc / horizon -->
     <path
-        android:fillColor="#FFFFFF"
-        android:pathData="M54,86 L56,78 L54,80 L52,78 Z" />
-    <path
-        android:fillColor="#FFFFFF"
-        android:pathData="M22,54 L30,56 L28,54 L30,52 Z" />
-    <path
-        android:fillColor="#FFFFFF"
-        android:pathData="M86,54 L78,56 L80,54 L78,52 Z" />
-    <!-- Central check -->
+        android:fillColor="#FFF4D6"
+        android:pathData="M 29,73.2 Q 54,79.4 79,73.2 L 79,67.6 Q 54,73.6 29,67.6 Z" />
+    <!-- Completion check -->
     <path
         android:fillColor="#FFFFFF"
-        android:pathData="M42,54 L50,62 L66,46 L62,42 L50,54 L46,50 Z" />
+        android:pathData="M 39.66,54.71 L 50.74,68.06 L 75.5,43.97 A 3.3,3.3 0 0 0 70.9,39.23 L 48.7,60.83 A 3.3,3.3 0 0 1 53.54,61.09 L 44.74,50.49 A 3.3,3.3 0 0 0 39.66,54.71 Z" />
 </vector>

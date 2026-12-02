@@ -20,3 +20,4 @@ keystore.properties
 signing.properties
 .env
 .env.*
+__pycache__/

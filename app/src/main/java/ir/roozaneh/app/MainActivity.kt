@@ -34,16 +34,19 @@ class MainActivity : FragmentActivity() {
     companion object {
         const val EXTRA_OPEN_TASK = "open_task_id"
         const val EXTRA_QUICK_ADD = "quick_add"
+        const val EXTRA_OPEN_FOCUS = "open_focus"
 
         /** Task to open from a notification / widget tap; consumed by AppRoot. */
         val openTaskRequest = kotlinx.coroutines.flow.MutableStateFlow<Long?>(null)
         val quickAddRequest = kotlinx.coroutines.flow.MutableStateFlow(false)
+        val openFocusRequest = kotlinx.coroutines.flow.MutableStateFlow(false)
     }
 
     private fun handleIntent(intent: android.content.Intent?) {
         val id = intent?.getLongExtra(EXTRA_OPEN_TASK, 0L) ?: 0L
         if (id > 0) openTaskRequest.value = id
         if (intent?.getBooleanExtra(EXTRA_QUICK_ADD, false) == true) quickAddRequest.value = true
+        if (intent?.getBooleanExtra(EXTRA_OPEN_FOCUS, false) == true) openFocusRequest.value = true
     }
 
     override fun onNewIntent(intent: android.content.Intent) {

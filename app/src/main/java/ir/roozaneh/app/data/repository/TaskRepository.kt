@@ -46,7 +46,21 @@ class TaskRepository(
     fun observeOpenDue(day: Long): Flow<Int> = taskDao.observeOpenDueCount(day)
     fun observeDaily(from: Long, to: Long) = taskDao.observeDailyCounts(from, to)
     fun observeProjectStats(today: Long) = taskDao.observeProjectStats(today)
-    fun search(q: String): Flow<List<TaskWithTags>> = taskDao.search(q)
+    /** Full-text search with prefix matching; falls back to LIKE for very short or symbol-only queries. */
+    fun search(q: String): Flow<List<TaskWithTags>> {
+        val fts = ir.roozaneh.app.core.parse.SearchQuery.toFts(q)
+        return if (fts == null) taskDao.searchLike(q.trim()) else taskDao.searchFts(fts)
+    }
+
+    suspend fun setStage(id: Long, stage: Int) {
+        taskDao.setStage(id, stage)
+        WidgetUpdater.requestUpdate(context)
+    }
+
+    /** Persists a manual order (index = position) for the given ids. */
+    suspend fun reorder(ids: List<Long>) {
+        db.withTransaction { ids.forEachIndexed { i, id -> taskDao.setSortOrder(id, i) } }
+    }
     suspend fun get(id: Long): TaskWithTags? = taskDao.getById(id)
     fun observeChecklist(taskId: Long) = checklistDao.observe(taskId)
     suspend fun checklistItems(taskId: Long) = checklistDao.itemsOf(taskId)

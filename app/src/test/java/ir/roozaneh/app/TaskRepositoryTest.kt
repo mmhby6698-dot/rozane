@@ -10,6 +10,7 @@ import ir.roozaneh.app.data.local.AppDatabase
 import ir.roozaneh.app.data.local.ChecklistItemEntity
 import ir.roozaneh.app.data.local.TaskEntity
 import ir.roozaneh.app.data.repository.TaskRepository
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -168,5 +169,27 @@ class TaskRepositoryTest {
         repo.deleteMany(listOf(next!!), undoable = false)
         assertEquals(0, db.taskDao().getPlain(id)!!.status)
         assertNull(db.taskDao().getPlain(next))
+    }
+
+    @Test
+    fun fullTextSearchFindsPersianPrefixesAndFollowsEdits() = runBlocking {
+        val id = repo.save(TaskEntity(title = "ورزش صبحگاهی", notes = "دویدن در پارک"))
+        repo.save(TaskEntity(title = "خرید نان"))
+        assertEquals(listOf(id), repo.search("ورز").first().map { it.task.id })
+        assertEquals(listOf(id), repo.search("صبح پارک").first().map { it.task.id })
+        repo.save(db.taskDao().getPlain(id)!!.copy(title = "یوگا"))
+        assertTrue(repo.search("ورزش").first().isEmpty())
+        assertEquals(1, repo.search("یوگا").first().size)
+    }
+
+    @Test
+    fun reorderAndStagePersist() = runBlocking {
+        val a = repo.save(TaskEntity(title = "a"))
+        val b = repo.save(TaskEntity(title = "b"))
+        repo.reorder(listOf(b, a))
+        assertEquals(0, db.taskDao().getPlain(b)!!.sortOrder)
+        assertEquals(1, db.taskDao().getPlain(a)!!.sortOrder)
+        repo.setStage(a, 1)
+        assertEquals(1, db.taskDao().getPlain(a)!!.stage)
     }
 }

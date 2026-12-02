@@ -41,7 +41,21 @@ interface TaskDao {
         "SELECT * FROM tasks WHERE title LIKE '%' || :query || '%' OR notes LIKE '%' || :query || '%' " +
             "ORDER BY archived ASC, createdAt DESC LIMIT 100"
     )
-    fun search(query: String): Flow<List<TaskWithTags>>
+    fun searchLike(query: String): Flow<List<TaskWithTags>>
+
+    /** Full-text search (prefix match on every word, AND); see SearchQuery.toFts. */
+    @Transaction
+    @Query(
+        "SELECT tasks.* FROM tasks JOIN tasks_fts ON tasks.id = tasks_fts.docid " +
+            "WHERE tasks_fts MATCH :match ORDER BY tasks.archived ASC, tasks.status ASC, tasks.createdAt DESC LIMIT 200"
+    )
+    fun searchFts(match: String): Flow<List<TaskWithTags>>
+
+    @Query("UPDATE tasks SET stage = :stage, updatedAt = :now WHERE id = :id")
+    suspend fun setStage(id: Long, stage: Int, now: Long = System.currentTimeMillis())
+
+    @Query("UPDATE tasks SET sortOrder = :order WHERE id = :id")
+    suspend fun setSortOrder(id: Long, order: Int)
 
     @Transaction
     @Query("SELECT * FROM tasks WHERE id = :id")

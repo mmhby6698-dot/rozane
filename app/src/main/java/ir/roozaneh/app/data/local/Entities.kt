@@ -78,8 +78,15 @@ data class TaskEntity(
     val updatedAt: Long = System.currentTimeMillis(),
     val sortOrder: Int = 0,
     /** Reminder configuration: minutes before the due time (0 = at due time), null = none. */
-    val reminderOffset: Int? = null
+    val reminderOffset: Int? = null,
+    /** Kanban stage for open tasks: 0 = to do, 1 = doing. Done is status = 1. */
+    @androidx.room.ColumnInfo(defaultValue = "0") val stage: Int = 0
 )
+
+/** Full-text index over task titles and notes (kept in sync by Room triggers). */
+@androidx.room.Fts4(contentEntity = TaskEntity::class)
+@Entity(tableName = "tasks_fts")
+data class TaskFts(val title: String, val notes: String)
 
 @Entity(
     tableName = "checklist_items",

@@ -26,6 +26,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.CalendarMonth
+import androidx.compose.material.icons.outlined.Timer
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.NotificationsActive
@@ -117,6 +118,16 @@ fun TaskEditorSheet(
                     style = MaterialTheme.typography.titleLarge,
                     modifier = Modifier.weight(1f)
                 )
+                if (taskId != 0L && state.title.isNotBlank()) {
+                    val ctx = androidx.compose.ui.platform.LocalContext.current
+                    IconButton(onClick = {
+                        ir.roozaneh.app.core.focus.FocusTimer.start(ctx, settings.focusMinutes, taskId, state.title)
+                        ir.roozaneh.app.MainActivity.openFocusRequest.value = true
+                        onDismiss()
+                    }) {
+                        Icon(Icons.Outlined.Timer, contentDescription = t(persian, "شروع تمرکز روی این کار", "Focus on this task"), tint = MaterialTheme.colorScheme.primary)
+                    }
+                }
                 if (taskId != 0L) {
                     IconButton(onClick = { showDelete = true }) {
                         Icon(Icons.Outlined.Delete, contentDescription = null, tint = MaterialTheme.colorScheme.error)

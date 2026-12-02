@@ -92,6 +92,9 @@ object Routes {
     const val SEARCH = "search"
     const val REMINDERS = "reminders"
     const val AI = "ai"
+    const val FOCUS = "focus"
+    const val MATRIX = "matrix"
+    const val BOARD = "board"
     const val SETTINGS = "settings"
 }
 
@@ -154,12 +157,21 @@ fun AppRoot(container: AppContainer, settings: AppSettings, persian: Boolean) {
         }
     }
 
+    val openFocus by ir.roozaneh.app.MainActivity.openFocusRequest.collectAsState()
+    var pendingFocus by remember { mutableStateOf(false) }
+    LaunchedEffect(openFocus) {
+        if (openFocus) { pendingFocus = true; ir.roozaneh.app.MainActivity.openFocusRequest.value = false }
+    }
+
     fun go(target: String) {
         navController.navigate(target) {
             launchSingleTop = true
             restoreState = true
             popUpTo(navController.graph.findStartDestination().id) { saveState = true }
         }
+    }
+    LaunchedEffect(pendingFocus) {
+        if (pendingFocus) { go(Routes.FOCUS); pendingFocus = false }
     }
 
     Surface(color = MaterialTheme.colorScheme.background) {
@@ -278,6 +290,9 @@ fun AppRoot(container: AppContainer, settings: AppSettings, persian: Boolean) {
                         persian = persian,
                         onProjects = { go(Routes.PROJECTS) },
                         onReports = { go(Routes.REPORTS) },
+                        onFocus = { go(Routes.FOCUS) },
+                        onMatrix = { go(Routes.MATRIX) },
+                        onBoard = { go(Routes.BOARD) },
                         onTemplates = { go(Routes.TEMPLATES) },
                         onSearch = { go(Routes.SEARCH) },
                         onReminders = { go(Routes.REMINDERS) },
@@ -295,6 +310,15 @@ fun AppRoot(container: AppContainer, settings: AppSettings, persian: Boolean) {
                             editor = EditorTarget(projectId = projectId)
                         }
                     )
+                }
+                composable(Routes.MATRIX) {
+                    ir.roozaneh.app.ui.screens.MatrixScreen(container = container, persian = persian, onOpenTask = { id -> editor = EditorTarget(taskId = id) })
+                }
+                composable(Routes.BOARD) {
+                    ir.roozaneh.app.ui.screens.BoardScreen(container = container, persian = persian, onOpenTask = { id -> editor = EditorTarget(taskId = id) })
+                }
+                composable(Routes.FOCUS) {
+                    ir.roozaneh.app.ui.screens.FocusScreen(container = container, settings = settings, persian = persian)
                 }
                 composable(Routes.AI) {
                     AiHubScreen(container = container, persian = persian)
@@ -353,6 +377,9 @@ private fun titleFor(route: String, persian: Boolean): String = when (route) {
     Routes.SEARCH -> t(persian, "جست‌وجو و آرشیو", "Search & archive")
     Routes.REMINDERS -> t(persian, "یادآوری‌ها", "Reminders")
     Routes.AI -> t(persian, "دستیار هوشمند", "AI assistant")
+    Routes.FOCUS -> t(persian, "تمرکز", "Focus")
+    Routes.MATRIX -> t(persian, "ماتریس آیزنهاور", "Eisenhower matrix")
+    Routes.BOARD -> t(persian, "برد کانبان", "Kanban board")
     Routes.SETTINGS -> t(persian, "تنظیمات", "Settings")
     else -> t(persian, "روزانه", "Roozaneh")
 }

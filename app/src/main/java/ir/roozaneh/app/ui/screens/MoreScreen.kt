@@ -17,6 +17,9 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.BarChart
+import androidx.compose.material.icons.outlined.ViewKanban
+import androidx.compose.material.icons.outlined.GridView
+import androidx.compose.material.icons.outlined.Timer
 import androidx.compose.material.icons.outlined.ChevronLeft
 import androidx.compose.material.icons.outlined.ChevronRight
 import androidx.compose.material.icons.outlined.Description
@@ -52,6 +55,9 @@ fun MoreScreen(
     persian: Boolean,
     onProjects: () -> Unit,
     onReports: () -> Unit,
+    onFocus: () -> Unit,
+    onMatrix: () -> Unit,
+    onBoard: () -> Unit,
     onTemplates: () -> Unit,
     onSearch: () -> Unit,
     onReminders: () -> Unit,
@@ -128,6 +134,38 @@ fun MoreScreen(
                 subtitle = t(persian, "یافتن کارها، بازیابی و پاک‌سازی آرشیو", "Find tasks, restore and purge the archive"),
                 persian = persian,
                 onClick = onSearch
+            )
+        }
+
+        item { SectionTitle(t(persian, "بهره‌وری", "Productivity")) }
+        item {
+            MoreRow(
+                icon = Icons.Outlined.Timer,
+                tint = Coral,
+                title = t(persian, "تایمر تمرکز (پومودورو)", "Focus timer (Pomodoro)"),
+                subtitle = t(persian, "تمرکز روی یک کار، با ثبت زمان در گزارش‌ها", "Focus on a task; time goes into Reports"),
+                persian = persian,
+                onClick = onFocus
+            )
+        }
+        item {
+            MoreRow(
+                icon = Icons.Outlined.GridView,
+                tint = Violet,
+                title = t(persian, "ماتریس آیزنهاور", "Eisenhower matrix"),
+                subtitle = t(persian, "فوری/مهم — تصمیم بگیر چه کاری اول", "Urgent vs important — decide what comes first"),
+                persian = persian,
+                onClick = onMatrix
+            )
+        }
+        item {
+            MoreRow(
+                icon = Icons.Outlined.ViewKanban,
+                tint = Mint,
+                title = t(persian, "برد کانبان", "Kanban board"),
+                subtitle = t(persian, "انجام‌نشده، در حال انجام، انجام‌شده برای هر پروژه", "To do, doing, done per project"),
+                persian = persian,
+                onClick = onBoard
             )
         }
 

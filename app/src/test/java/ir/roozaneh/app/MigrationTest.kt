@@ -51,5 +51,8 @@ class MigrationTest {
         db.query("SELECT COUNT(*) FROM backup_imports").use { c -> c.moveToNext(); assertEquals(0, c.getInt(0)) }
         // v3 back-fills one CREATED event per existing task.
         db.query("SELECT COUNT(*) FROM task_events WHERE type = 0").use { c -> c.moveToNext(); assertEquals(3, c.getInt(0)) }
+        // v4: FTS index rebuilt from existing rows, stage defaults to "to do".
+        db.query("SELECT docid FROM tasks_fts WHERE tasks_fts MATCH 'tim*'").use { c -> c.moveToNext(); assertEquals(1, c.getInt(0)) }
+        db.query("SELECT COUNT(*) FROM tasks WHERE stage = 0").use { c -> c.moveToNext(); assertEquals(3, c.getInt(0)) }
     }
 }

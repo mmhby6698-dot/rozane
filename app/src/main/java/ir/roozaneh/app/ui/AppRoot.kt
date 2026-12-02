@@ -75,6 +75,8 @@ import ir.roozaneh.app.ui.screens.TemplatesScreen
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material3.FloatingActionButton
 import java.time.LocalDate
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 
 object Routes {
     const val DASHBOARD = "dashboard"
@@ -119,6 +121,13 @@ fun AppRoot(container: AppContainer, settings: AppSettings, persian: Boolean) {
     val backStackEntry by navController.currentBackStackEntryAsState()
     val route = backStackEntry?.destination?.route ?: Routes.DASHBOARD
     var editor by remember { mutableStateOf<EditorTarget?>(null) }
+    val openTask by ir.roozaneh.app.MainActivity.openTaskRequest.collectAsState()
+    LaunchedEffect(openTask) {
+        openTask?.let {
+            editor = EditorTarget(taskId = it)
+            ir.roozaneh.app.MainActivity.openTaskRequest.value = null
+        }
+    }
 
     fun go(target: String) {
         navController.navigate(target) {
@@ -210,7 +219,8 @@ fun AppRoot(container: AppContainer, settings: AppSettings, persian: Boolean) {
                         onNewTask = { editor = EditorTarget() },
                         onOpenCalendar = { go(Routes.CALENDAR) },
                         onOpenHabits = { go(Routes.HABITS) },
-                        onOpenReports = { go(Routes.REPORTS) }
+                        onOpenReports = { go(Routes.REPORTS) },
+                        onOpenReminders = { go(Routes.REMINDERS) }
                     )
                 }
                 composable(Routes.TASKS) {
@@ -275,7 +285,7 @@ fun AppRoot(container: AppContainer, settings: AppSettings, persian: Boolean) {
                     )
                 }
                 composable(Routes.REMINDERS) {
-                    RemindersScreen(container = container, persian = persian)
+                    RemindersScreen(container = container, settings = settings, persian = persian)
                 }
                 composable(Routes.SETTINGS) {
                     SettingsScreen(container = container, settings = settings, persian = persian)

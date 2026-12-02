@@ -37,6 +37,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.material.icons.outlined.NotificationsOff
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -66,7 +68,8 @@ fun DashboardScreen(
     onNewTask: () -> Unit,
     onOpenCalendar: () -> Unit,
     onOpenHabits: () -> Unit,
-    onOpenReports: () -> Unit
+    onOpenReports: () -> Unit,
+    onOpenReminders: () -> Unit = {}
 ) {
     val vm = containerViewModel(container) { DashboardViewModel(it) }
     val todayTasks by vm.todayTasks.collectAsStateWithLifecycle()
@@ -81,6 +84,12 @@ fun DashboardScreen(
     val doneToday = todayTasks.count { it.task.status == 1 }
     val totalToday = todayTasks.size
     val habitDone = habits.count { h -> (logs.firstOrNull { it.habitId == h.id }?.count ?: 0) >= h.targetPerDay }
+
+    val context = androidx.compose.ui.platform.LocalContext.current
+    var alarmHealth by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(ir.roozaneh.app.core.reminders.ReminderHealth.check(context)) }
+    androidx.lifecycle.compose.LifecycleEventEffect(androidx.lifecycle.Lifecycle.Event.ON_RESUME) {
+        alarmHealth = ir.roozaneh.app.core.reminders.ReminderHealth.check(context)
+    }
 
     LazyColumn(
         modifier = Modifier.fillMaxWidth(),
@@ -101,10 +110,29 @@ fun DashboardScreen(
                             Text(DateFormatting.full(today, persian, settings.calendarJalali), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onPrimary)
                             Text(DateFormatting.weekday(today, persian, short = false), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.8f))
                             Spacer(Modifier.height(12.dp))
-                            Text(if (persian) "$doneToday از $totalToday کار امروز انجام شده" else "$doneToday of $totalToday tasks done", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.9f))
+                            Text(if (totalToday == 0) t(persian, "برای امروز برنامه‌ای ثبت نشده", "No tasks scheduled today") else if (persian) "${ir.roozaneh.app.core.PersianText.number(doneToday, true)} از ${ir.roozaneh.app.core.PersianText.number(totalToday, true)} کار امروز انجام شده" else "$doneToday of $totalToday tasks done", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.9f))
                         }
                         ProgressRing(progress = if (totalToday == 0) 0f else doneToday.toFloat() / totalToday, size = 84.dp, stroke = 8.dp, color = MaterialTheme.colorScheme.onPrimary, track = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.22f)) {
                             Text(if (totalToday == 0) "—" else "${(doneToday * 100 / totalToday)}%", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onPrimary, fontWeight = FontWeight.Bold)
+                        }
+                    }
+                }
+            }
+        }
+
+        if (!alarmHealth.notificationsAllowed || !alarmHealth.exactAlarms || !alarmHealth.alarmChannelOn) {
+            item {
+                Card(
+                    onClick = onOpenReminders,
+                    shape = RoundedCornerShape(18.dp),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer)
+                ) {
+                    Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Outlined.NotificationsOff, contentDescription = null, tint = MaterialTheme.colorScheme.error)
+                        Spacer(Modifier.width(10.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text(t(persian, "آلارم‌ها ممکن است زنگ نزنند", "Alarms may not ring"), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onErrorContainer)
+                            Text(t(persian, "برای بررسی و رفع، لمس کن", "Tap to check and fix"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onErrorContainer)
                         }
                     }
                 }
@@ -120,7 +148,7 @@ fun DashboardScreen(
         }
 
         item {
-            SectionTitle(text = t(persian, "وظایف امروز", "Today's tasks"), trailing = { TextButton(onClick = onOpenCalendar) { Text(t(persian, "تقویم", "Calendar"), style = MaterialTheme.typography.labelLarge) } })
+            SectionTitle(text = t(persian, "وظایف امروز", "Today's tasks"), trailing = { Row(verticalAlignment = Alignment.CenterVertically) { TextButton(onClick = onOpenCalendar) { Text(t(persian, "تقویم", "Calendar"), style = MaterialTheme.typography.labelLarge) }; TextButton(onClick = onNewTask) { Text(t(persian, "افزودن", "Add"), style = MaterialTheme.typography.labelLarge) } } })
         }
 
         if (todayTasks.isEmpty()) {

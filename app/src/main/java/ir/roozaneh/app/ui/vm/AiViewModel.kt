@@ -262,6 +262,7 @@ class AiViewModel(private val container: AppContainer) : ViewModel() {
                                 priority = action.priority.coerceIn(0, 3),
                                 dueDate = dueDay,
                                 dueMinutes = minutes,
+                                reminderOffset = if (dueDay != null && minutes != null) 0 else null,
                                 recurrence = action.recurrence.coerceIn(0, 4)
                             )
                         )

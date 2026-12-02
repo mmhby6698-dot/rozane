@@ -65,6 +65,30 @@ class SettingsViewModel(private val container: AppContainer) : ViewModel() {
         viewModelScope.launch { container.settings.setDynamicColor(value) }
     }
 
+    fun setAlarmStyle(value: String) {
+        viewModelScope.launch { container.settings.setAlarmStyle(value) }
+    }
+
+    fun setSnoozeMinutes(value: Int) {
+        viewModelScope.launch { container.settings.setSnoozeMinutes(value) }
+    }
+
+    fun setDefaultReminderOffset(value: Int) {
+        viewModelScope.launch { container.settings.setDefaultReminderOffset(value) }
+    }
+
+    fun setFocusMinutes(value: Int) {
+        viewModelScope.launch { container.settings.setFocusMinutes(value) }
+    }
+
+    fun setBreakMinutes(value: Int) {
+        viewModelScope.launch { container.settings.setBreakMinutes(value) }
+    }
+
+    fun setOnboardingDone() {
+        viewModelScope.launch { container.settings.setOnboardingDone(true) }
+    }
+
     fun setNotifications(value: Boolean) {
         viewModelScope.launch { container.settings.setNotifications(value) }
     }
@@ -139,12 +163,16 @@ class SettingsViewModel(private val container: AppContainer) : ViewModel() {
             val result = withContext(Dispatchers.IO) {
                 runCatching {
                     val text = container.backup.read(uri)
-                    container.backup.import(text)
+                    container.backup.import(text).also {
+                        container.tasks.rescheduleAll()
+                        container.habits.rescheduleReminders()
+                    }
                 }
             }
             _busy.value = false
             result.onSuccess { summary: ImportSummary ->
-                _message.value = "✓ ${summary.tasks} tasks · ${summary.projects} projects · ${summary.habits} habits"
+                _message.value = if (summary.alreadyImported) "ℹ این پشتیبان قبلاً بازیابی شده است / This backup was already restored"
+                else "✓ ${summary.tasks} tasks · ${summary.projects} projects · ${summary.habits} habits"
             }.onFailure { _message.value = "✗ ${it.message}" }
         }
     }

@@ -2,6 +2,7 @@ package ir.roozaneh.app.data.repository
 
 import android.content.Context
 import androidx.room.withTransaction
+import ir.roozaneh.app.core.reminders.ReminderMath
 import ir.roozaneh.app.core.reminders.ReminderScheduler
 import ir.roozaneh.app.data.local.AppDatabase
 import ir.roozaneh.app.data.local.ChecklistItemEntity
@@ -39,100 +40,148 @@ class TaskRepository(
     fun observeChecklist(taskId: Long) = checklistDao.observe(taskId)
     suspend fun checklistItems(taskId: Long) = checklistDao.itemsOf(taskId)
 
+    /**
+     * Inserts or updates a task. The pending alarm (`remindAt`) is always derived from
+     * the reminder configuration so a disabled reminder stays disabled and an edited
+     * due time moves the alarm. Checklist drafts are only inserted for new tasks (the
+     * editor edits existing checklist rows directly, re-inserting them duplicated them).
+     */
     suspend fun save(
         task: TaskEntity,
         checklist: List<ChecklistItemEntity>? = null,
         tagIds: List<Long>? = null
     ): Long {
-        val withReminder = task.copy(
-            remindAt = task.remindAt ?: ReminderScheduler.reminderMillis(task.dueDate, task.dueMinutes),
-            updatedAt = System.currentTimeMillis()
+        val now = System.currentTimeMillis()
+        val prepared = task.copy(
+            remindAt = if (task.status == 0 && !task.archived) {
+                ReminderMath.upcoming(task.dueDate, task.dueMinutes, task.reminderOffset, now)
+            } else null,
+            updatedAt = now
         )
+        val isNew = prepared.id == 0L
         val id = db.withTransaction {
-            val newId = if (withReminder.id == 0L) taskDao.upsert(withReminder) else {
-                taskDao.upsert(withReminder)
-                withReminder.id
+            val newId = if (isNew) taskDao.upsert(prepared) else {
+                taskDao.upsert(prepared)
+                prepared.id
             }
-            checklist?.let { items ->
-                checklistDao.insertAll(items.map { it.copy(id = 0, taskId = newId) })
+            if (isNew) {
+                checklist?.let { items ->
+                    checklistDao.insertAll(items.mapIndexed { i, it -> it.copy(id = 0, taskId = newId, sortOrder = i) })
+                }
             }
             tagIds?.let { ids ->
                 tagDao.clearLinks(newId)
-                tagDao.link(ids.map { TaskTagCrossRef(newId, it) })
+                if (ids.isNotEmpty()) tagDao.link(ids.distinct().map { TaskTagCrossRef(newId, it) })
             }
             newId
         }
-        val saved = withReminder.copy(id = id)
-        if (saved.remindAt != null && saved.status == 0 && !saved.archived) {
-            scheduler.schedule(saved.id, saved.title, saved.notes, saved.remindAt)
-        } else {
-            scheduler.cancel(saved.id)
-            if (withReminder.remindAt == null) taskDao.setRemindAt(id, null)
-        }
+        arm(prepared.copy(id = id))
         WidgetUpdater.requestUpdate(context)
         return id
     }
 
-    suspend fun setDone(task: TaskEntity, done: Boolean) {
+    private fun arm(task: TaskEntity) {
+        val at = task.remindAt
+        if (at != null && task.status == 0 && !task.archived) {
+            scheduler.schedule(task.id, task.title, task.notes, at)
+        } else {
+            scheduler.cancel(task.id)
+        }
+    }
+
+    /** Recomputes the pending alarm from the reminder configuration (used after un-complete / restore). */
+    private suspend fun rearmFromConfig(task: TaskEntity) {
+        val at = if (task.status == 0 && !task.archived) {
+            ReminderMath.upcoming(task.dueDate, task.dueMinutes, task.reminderOffset, System.currentTimeMillis())
+        } else null
+        taskDao.setRemindAt(task.id, at)
+        arm(task.copy(remindAt = at))
+    }
+
+    suspend fun setDone(task: TaskEntity, done: Boolean) = setDoneById(task.id, done)
+
+    /** Completes / re-opens a task using its *current* row (never a stale UI copy). */
+    suspend fun setDoneById(taskId: Long, done: Boolean) {
         val now = System.currentTimeMillis()
+        val task = taskDao.getPlain(taskId) ?: return
+        if ((task.status == 1) == done) return
+        var next: TaskEntity? = null
         db.withTransaction {
-            taskDao.update(task.copy(status = if (done) 1 else 0, completedAt = if (done) now else null))
+            taskDao.update(
+                task.copy(
+                    status = if (done) 1 else 0,
+                    completedAt = if (done) now else null,
+                    remindAt = if (done) null else task.remindAt,
+                    updatedAt = now
+                )
+            )
             if (done && task.recurrence > 0) {
                 val baseDate = task.dueDate ?: LocalDate.now().toEpochDay()
-                val nextDate = ReminderScheduler.nextOccurrence(baseDate, task.recurrence)
-                val next = task.copy(
+                var nextDate = ReminderScheduler.nextOccurrence(baseDate, task.recurrence)
+                // Never create the next occurrence in the past (e.g. completing an old daily task).
+                val today = LocalDate.now().toEpochDay()
+                while (nextDate < today) nextDate = ReminderScheduler.nextOccurrence(nextDate, task.recurrence)
+                val candidate = task.copy(
                     id = 0,
                     status = 0,
                     completedAt = null,
                     dueDate = nextDate,
-                    remindAt = ReminderScheduler.reminderMillis(nextDate, task.dueMinutes),
+                    remindAt = ReminderMath.upcoming(nextDate, task.dueMinutes, task.reminderOffset, now),
                     createdAt = now,
                     updatedAt = now
                 )
-                val newId = taskDao.upsert(next)
-                val sub = taskDao.subtasksOf(task.id)
-                if (sub.isNotEmpty()) {
-                    // Recurring parents recreate their subtasks.
-                    sub.forEach { child ->
-                        taskDao.upsert(
-                            child.copy(
-                                id = 0,
-                                parentId = newId,
-                                status = 0,
-                                completedAt = null,
-                                dueDate = nextDate
-                            )
-                        )
-                    }
+                val newId = taskDao.upsert(candidate)
+                next = candidate.copy(id = newId)
+                tagDao.tagIdsOf(task.id).takeIf { it.isNotEmpty() }?.let { ids ->
+                    tagDao.link(ids.map { TaskTagCrossRef(newId, it) })
                 }
-                next.remindAt?.let { scheduler.schedule(newId, next.title, next.notes, it) }
+                checklistDao.itemsOf(task.id).takeIf { it.isNotEmpty() }?.let { items ->
+                    checklistDao.insertAll(items.map { it.copy(id = 0, taskId = newId, done = false) })
+                }
+                taskDao.subtasksOf(task.id).forEach { child ->
+                    taskDao.upsert(
+                        child.copy(
+                            id = 0, parentId = newId, status = 0, completedAt = null,
+                            dueDate = nextDate, remindAt = null, createdAt = now, updatedAt = now
+                        )
+                    )
+                }
             }
         }
-        if (done) scheduler.cancel(task.id)
+        if (done) scheduler.cancel(task.id) else rearmFromConfig(task.copy(status = 0, completedAt = null))
+        next?.let { arm(it) }
         WidgetUpdater.requestUpdate(context)
     }
 
-    suspend fun delete(id: Long) {
-        scheduler.cancel(id)
-        taskDao.delete(id)
-        WidgetUpdater.requestUpdate(context)
+    /** Snoozes a reminder to [atMillis] without changing the task's configuration. */
+    suspend fun snooze(taskId: Long, atMillis: Long) {
+        val task = taskDao.getPlain(taskId) ?: return
+        if (task.status != 0 || task.archived) return
+        taskDao.setRemindAt(taskId, atMillis)
+        scheduler.schedule(taskId, task.title, task.notes, atMillis)
     }
 
+    suspend fun delete(id: Long) = deleteMany(listOf(id))
+
+    /** Deletes tasks and all their descendants, cancelling every descendant alarm too. */
     suspend fun deleteMany(ids: List<Long>) {
-        ids.forEach { scheduler.cancel(it) }
+        val all = ids.flatMap { taskDao.treeIds(it) }.distinct()
+        all.forEach { scheduler.cancel(it) }
         taskDao.deleteMany(ids)
         WidgetUpdater.requestUpdate(context)
     }
 
     suspend fun completeMany(ids: List<Long>, done: Boolean) {
-        taskDao.setStatus(ids, if (done) 1 else 0, if (done) System.currentTimeMillis() else null)
-        if (done) ids.forEach { scheduler.cancel(it) }
-        WidgetUpdater.requestUpdate(context)
+        ids.forEach { setDoneById(it, done) }
     }
 
     suspend fun archiveMany(ids: List<Long>, archived: Boolean) {
         taskDao.setArchived(ids, archived)
-        if (archived) ids.forEach { scheduler.cancel(it) }
+        if (archived) {
+            ids.flatMap { taskDao.treeIds(it) }.distinct().forEach { scheduler.cancel(it) }
+        } else {
+            taskDao.getPlainMany(ids).forEach { rearmFromConfig(it) }
+        }
         WidgetUpdater.requestUpdate(context)
     }
 
@@ -178,7 +227,32 @@ class TaskRepository(
 
     suspend fun upcomingReminders(): List<TaskEntity> = taskDao.tasksWithReminders()
 
-    suspend fun rescheduleAll() = scheduler.rescheduleAll(taskDao.tasksWithReminders())
+    suspend fun rescheduleAll() = rearmAll(recompute = false)
+
+    /**
+     * Re-arms every pending alarm (app start, boot, update, permission change).
+     * Missed alarms from the last few hours fire right away instead of being lost.
+     * With [recompute] (clock / time-zone change) fire times are rebuilt from the
+     * due date + time in the current zone.
+     */
+    suspend fun rearmAll(recompute: Boolean) {
+        val now = System.currentTimeMillis()
+        if (recompute) {
+            taskDao.tasksWithReminderConfig().forEach { task ->
+                val at = ReminderMath.upcoming(task.dueDate, task.dueMinutes, task.reminderOffset, now)
+                taskDao.setRemindAt(task.id, at)
+                arm(task.copy(remindAt = at))
+            }
+        }
+        taskDao.tasksWithReminders().forEach { task ->
+            val at = task.remindAt ?: return@forEach
+            when (ReminderMath.decide(at, now)) {
+                ReminderMath.Decision.SCHEDULE, ReminderMath.Decision.FIRE_NOW ->
+                    scheduler.schedule(task.id, task.title, task.notes, at)
+                ReminderMath.Decision.DROP -> taskDao.setRemindAt(task.id, null)
+            }
+        }
+    }
 
     fun hasExactAlarmPermission(): Boolean = scheduler.canScheduleExact()
 
@@ -198,7 +272,8 @@ class ProjectRepository(private val db: AppDatabase) {
     suspend fun get(id: Long) = dao.get(id)
     suspend fun all() = dao.getAll()
 
-    suspend fun save(project: ProjectEntity): Long = dao.upsert(project)
+    suspend fun save(project: ProjectEntity): Long =
+        if (project.id == 0L) dao.upsert(project) else project.id.also { dao.upsert(project) }
     suspend fun delete(id: Long) = dao.delete(id)
     suspend fun setArchived(id: Long, archived: Boolean) = dao.setArchived(id, archived)
 }
@@ -216,10 +291,11 @@ class HabitRepository(
     suspend fun all() = dao.getAll()
     suspend fun allLogs() = dao.allLogs()
     suspend fun save(habit: HabitEntity): Long {
-        val id = dao.upsert(habit)
+        // @Upsert returns -1 when it updates an existing row; keep the real id.
+        val id = if (habit.id == 0L) dao.upsert(habit) else habit.id.also { dao.upsert(habit) }
         val saved = habit.copy(id = id)
         if (saved.reminderMinutes != null && !saved.archived) {
-            scheduler.scheduleHabit(id, saved.name, saved.reminderMinutes)
+            scheduler.scheduleHabit(id, saved.name, saved.reminderMinutes, saved.daysMask)
         } else {
             scheduler.cancelHabit(id)
         }
@@ -235,7 +311,7 @@ class HabitRepository(
     suspend fun rescheduleReminders() {
         dao.getAll().forEach { habit ->
             val minutes = habit.reminderMinutes ?: return@forEach
-            if (!habit.archived) scheduler.scheduleHabit(habit.id, habit.name, minutes)
+            if (!habit.archived) scheduler.scheduleHabit(habit.id, habit.name, minutes, habit.daysMask)
         }
     }
 
@@ -251,6 +327,15 @@ class HabitRepository(
             dao.deleteLog(habitId, day)
             false
         }
+    }
+
+    /** Marks a habit as fully done for [day] (used by the reminder "Done" action). */
+    suspend fun markDone(habitId: Long, day: Long) {
+        val habit = dao.get(habitId) ?: return
+        val existing = dao.logFor(habitId, day)
+        dao.insertLog(
+            (existing ?: HabitLogEntity(habitId = habitId, epochDay = day)).copy(count = habit.targetPerDay.coerceAtLeast(1))
+        )
     }
 
     suspend fun importHabit(habit: HabitEntity): Long = dao.upsert(habit.copy(id = 0))

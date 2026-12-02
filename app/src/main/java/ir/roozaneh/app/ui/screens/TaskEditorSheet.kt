@@ -16,6 +16,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.horizontalScroll
+import ir.roozaneh.app.core.reminders.ReminderMath
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -91,6 +93,7 @@ fun TaskEditorSheet(
     var showDelete by remember { mutableStateOf(false) }
     var checklistDraft by remember { mutableStateOf("") }
     var subtaskDraft by remember { mutableStateOf("") }
+    val requestReminderPermissions = ir.roozaneh.app.ui.components.rememberReminderPermissionRequester()
 
     LaunchedEffect(state.saved) {
         if (state.saved) onSaved(state.id)
@@ -158,6 +161,11 @@ fun TaskEditorSheet(
                     Spacer(Modifier.width(6.dp))
                     Text(state.dueMinutes?.let { DateFormatting.time(it, persian) } ?: "--:--")
                 }
+                if (state.dueMinutes != null) {
+                    IconButton(onClick = { vm.setTime(null) }) {
+                        Icon(Icons.Outlined.Close, contentDescription = t(persian, "حذف ساعت", "Clear time"), modifier = Modifier.size(18.dp))
+                    }
+                }
             }
 
             ProjectPicker(
@@ -190,21 +198,56 @@ fun TaskEditorSheet(
                 Icon(Icons.Outlined.NotificationsActive, contentDescription = null)
                 Spacer(Modifier.width(10.dp))
                 Column(Modifier.weight(1f)) {
-                    Text(t(persian, "یادآوری", "Reminder"), style = MaterialTheme.typography.bodyLarge)
                     Text(
-                        t(
-                            persian,
-                            "در تاریخ و ساعت مقرر اعلان می‌شود",
-                            "Notifies you at the due date and time"
-                        ),
+                        if (settings.alarmStyle == "alarm") t(persian, "آلارم زنگ‌دار", "Ringing alarm")
+                        else t(persian, "یادآوری", "Reminder"),
+                        style = MaterialTheme.typography.bodyLarge
+                    )
+                    Text(
+                        when {
+                            state.dueDate == null -> t(persian, "اول تاریخ را انتخاب کن", "Pick a date first")
+                            state.dueMinutes == null -> t(persian, "برای آلارم، ساعت را انتخاب کن", "Pick a time to get an alarm")
+                            state.reminderAt != null -> t(persian, "زنگ: ", "Rings: ") +
+                                DateFormatting.relativeDay(java.time.Instant.ofEpochMilli(state.reminderAt!!).atZone(java.time.ZoneId.systemDefault()).toLocalDate().toEpochDay(), persian) +
+                                " " + DateFormatting.time(java.time.Instant.ofEpochMilli(state.reminderAt!!).atZone(java.time.ZoneId.systemDefault()).toLocalTime().let { it.hour * 60 + it.minute }, persian)
+                            else -> t(persian, "خاموش", "Off")
+                        },
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
                 Switch(
                     checked = state.reminderEnabled,
-                    onCheckedChange = vm::setReminder,
+                    onCheckedChange = { on ->
+                        vm.setReminder(on)
+                        if (on) {
+                            requestReminderPermissions()
+                            if (state.dueMinutes == null) showTime = true
+                        }
+                    },
                     enabled = state.dueDate != null
+                )
+            }
+            if (state.reminderEnabled && state.dueMinutes != null) {
+                Row(
+                    Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    ReminderMath.OFFSETS.forEach { offset ->
+                        FilterChip(
+                            selected = state.reminderOffset == offset,
+                            onClick = { vm.setReminderOffset(offset) },
+                            label = { Text(offsetLabel(offset, persian), style = MaterialTheme.typography.labelMedium) }
+                        )
+                    }
+                }
+            }
+            if (state.reminderEnabled && state.reminderInPast) {
+                Text(
+                    t(persian, "⚠ این زمان گذشته است؛ آلارم زنگ نمی‌زند. تاریخ یا ساعت را تغییر بده.",
+                        "⚠ This time has passed, so the alarm will not ring. Change the date or time."),
+                    color = MaterialTheme.colorScheme.error,
+                    style = MaterialTheme.typography.bodySmall
                 )
             }
 
@@ -319,7 +362,7 @@ fun TaskEditorSheet(
         )
         AlertDialog(
             onDismissRequest = { showTime = false },
-            title = { Text(t(persian, "ساعت یادآوری", "Reminder time")) },
+            title = { Text(t(persian, "ساعت", "Time")) },
             text = { TimePicker(state = pickerState) },
             confirmButton = {
                 TextButton(onClick = {
@@ -343,6 +386,13 @@ fun TaskEditorSheet(
             onDismiss = { showDelete = false }
         )
     }
+}
+
+fun offsetLabel(offset: Int, persian: Boolean): String = when {
+    offset == 0 -> t(persian, "سر وقت", "On time")
+    offset % 1440 == 0 -> t(persian, "${ir.roozaneh.app.core.PersianText.number(offset / 1440, true)} روز قبل", "${offset / 1440}d before")
+    offset % 60 == 0 -> t(persian, "${ir.roozaneh.app.core.PersianText.number(offset / 60, true)} ساعت قبل", "${offset / 60}h before")
+    else -> t(persian, "${ir.roozaneh.app.core.PersianText.number(offset, true)} دقیقه قبل", "${offset}m before")
 }
 
 @Composable

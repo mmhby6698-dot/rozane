@@ -45,7 +45,8 @@ data class ProjectEntity(
         )
     ],
     indices = [
-        Index("projectId"), Index("parentId"), Index("dueDate"), Index("status"), Index("remindAt")
+        Index("projectId"), Index("parentId"), Index("dueDate"), Index("status"), Index("remindAt"),
+        Index("completedAt")
     ]
 )
 data class TaskEntity(
@@ -62,7 +63,11 @@ data class TaskEntity(
     val dueDate: Long? = null,
     /** minutes of day 0..1439 */
     val dueMinutes: Int? = null,
-    /** absolute epoch millis when the reminder fires */
+    /**
+     * Pending alarm time (epoch millis). Cleared after the alarm fired; a past value
+     * means the alarm was missed. Derived from [reminderOffset] + due date/time, or
+     * set directly by snooze.
+     */
     val remindAt: Long? = null,
     /** 0 none, 1 daily, 2 weekly, 3 monthly, 4 yearly */
     val recurrence: Int = 0,
@@ -71,7 +76,9 @@ data class TaskEntity(
     val archived: Boolean = false,
     val createdAt: Long = System.currentTimeMillis(),
     val updatedAt: Long = System.currentTimeMillis(),
-    val sortOrder: Int = 0
+    val sortOrder: Int = 0,
+    /** Reminder configuration: minutes before the due time (0 = at due time), null = none. */
+    val reminderOffset: Int? = null
 )
 
 @Entity(
@@ -253,4 +260,11 @@ data class AiUsageRow(
     val calls: Int,
     val failed: Int,
     val lastUsedAt: Long?
+)
+
+/** Fingerprints of imported backups so the same file is not imported twice. */
+@Entity(tableName = "backup_imports")
+data class BackupImportEntity(
+    @PrimaryKey val fingerprint: String,
+    val importedAt: Long = System.currentTimeMillis()
 )

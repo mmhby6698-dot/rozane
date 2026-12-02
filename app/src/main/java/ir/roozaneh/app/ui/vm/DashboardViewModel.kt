@@ -13,6 +13,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
@@ -169,15 +170,30 @@ data class EditorState(
     val priority: Int = 1,
     val dueDate: Long? = null,
     val dueMinutes: Int? = null,
-    val reminderEnabled: Boolean = true,
+    /** Minutes before the due time; null = no reminder. */
+    val reminderOffset: Int? = null,
     val recurrence: Int = 0,
+    val estimateMinutes: Int? = null,
     val checklist: List<ir.roozaneh.app.data.local.ChecklistItemEntity> = emptyList(),
     val subtasks: List<TaskEntity> = emptyList(),
     val projects: List<ProjectEntity> = emptyList(),
+    val allTags: List<ir.roozaneh.app.data.local.TagEntity> = emptyList(),
+    val tagIds: Set<Long> = emptySet(),
     val loading: Boolean = true,
     val saved: Boolean = false,
-    val valid: Boolean = false
-)
+    val valid: Boolean = false,
+    val deleted: TaskEntity? = null
+) {
+    val reminderEnabled: Boolean get() = reminderOffset != null
+
+    /** Fire time of the configured reminder, or null. */
+    val reminderAt: Long?
+        get() = ir.roozaneh.app.core.reminders.ReminderMath.reminderMillis(dueDate, dueMinutes, reminderOffset)
+
+    /** True when a reminder is configured but its time has already passed (it would never ring). */
+    val reminderInPast: Boolean
+        get() = reminderAt?.let { it <= System.currentTimeMillis() } ?: false
+}
 
 class TaskEditorViewModel(
     private val container: AppContainer,
@@ -191,11 +207,18 @@ class TaskEditorViewModel(
     )
     val state: StateFlow<EditorState> = _state.asStateFlow()
 
+    /** The row as loaded, so saving an edit never resets status, dates or ordering. */
+    private var original: TaskEntity? = null
+    private var defaultOffset: Int = 0
+
     init {
         viewModelScope.launch {
             val projects = container.projects.all()
+            val tags = container.tasks.tags()
+            defaultOffset = container.settings.settings.first().defaultReminderOffset
             val base = EditorState(
                 projects = projects,
+                allTags = tags,
                 dueDate = presetDay,
                 projectId = presetProjectId
             )
@@ -206,6 +229,7 @@ class TaskEditorViewModel(
                 val checklist = container.tasks.checklistItems(taskId)
                 val subtasks = container.database.taskDao().subtasksOf(taskId)
                 val task = existing?.task
+                original = task
                 _state.value = base.copy(
                     id = taskId,
                     title = task?.title.orEmpty(),
@@ -216,10 +240,12 @@ class TaskEditorViewModel(
                     priority = task?.priority ?: 1,
                     dueDate = task?.dueDate,
                     dueMinutes = task?.dueMinutes,
-                    reminderEnabled = task?.remindAt != null,
+                    reminderOffset = task?.reminderOffset,
                     recurrence = task?.recurrence ?: 0,
+                    estimateMinutes = task?.estimateMinutes,
                     checklist = checklist,
                     subtasks = subtasks,
+                    tagIds = existing?.tags?.map { it.id }?.toSet().orEmpty(),
                     loading = false,
                     valid = task != null
                 )
@@ -231,17 +257,44 @@ class TaskEditorViewModel(
     fun setNotes(value: String) = _state.update { it.copy(notes = value) }
     fun setProject(id: Long?) = _state.update { it.copy(projectId = id) }
     fun setPriority(value: Int) = _state.update { it.copy(priority = value) }
-    fun setDueDate(day: Long?) = _state.update { it.copy(dueDate = day) }
-    fun setTime(minutes: Int?) = _state.update { it.copy(dueMinutes = minutes) }
-    fun setReminder(value: Boolean) = _state.update { it.copy(reminderEnabled = value) }
+    fun setDueDate(day: Long?) = _state.update {
+        if (day == null) it.copy(dueDate = null, dueMinutes = null, reminderOffset = null) else it.copy(dueDate = day)
+    }
+
+    /** Picking a time turns the reminder on by default (like other task apps). */
+    fun setTime(minutes: Int?) = _state.update {
+        when {
+            minutes == null -> it.copy(dueMinutes = null, reminderOffset = null)
+            it.dueMinutes == null && it.reminderOffset == null -> it.copy(dueMinutes = minutes, reminderOffset = defaultOffset)
+            else -> it.copy(dueMinutes = minutes)
+        }
+    }
+
+    fun setReminder(value: Boolean) = _state.update {
+        it.copy(reminderOffset = if (value) (it.reminderOffset ?: defaultOffset) else null)
+    }
+
+    fun setReminderOffset(minutes: Int) = _state.update { it.copy(reminderOffset = minutes) }
     fun setRecurrence(value: Int) = _state.update { it.copy(recurrence = value) }
+    fun setEstimate(value: Int?) = _state.update { it.copy(estimateMinutes = value) }
+    fun toggleTag(id: Long) = _state.update { s -> s.copy(tagIds = if (id in s.tagIds) s.tagIds - id else s.tagIds + id) }
+
+    fun createTag(name: String) {
+        if (name.isBlank()) return
+        viewModelScope.launch {
+            val id = container.tasks.createTag(name.trim().removePrefix("#"), 0xFF8B7CF6)
+            val tags = container.tasks.tags()
+            _state.update { it.copy(allTags = tags, tagIds = it.tagIds + id) }
+        }
+    }
 
     fun save() {
         val s = _state.value
         if (s.title.isBlank()) return
         viewModelScope.launch {
+            val base = original ?: TaskEntity(title = s.title.trim())
             container.tasks.save(
-                TaskEntity(
+                base.copy(
                     id = s.id,
                     title = s.title.trim(),
                     notes = s.notes.trim(),
@@ -249,14 +302,13 @@ class TaskEditorViewModel(
                     parentId = s.parentId,
                     priority = s.priority,
                     dueDate = s.dueDate,
-                    dueMinutes = s.dueMinutes,
-                    remindAt = if (s.reminderEnabled) {
-                        ir.roozaneh.app.core.reminders.ReminderScheduler
-                            .reminderMillis(s.dueDate, s.dueMinutes)
-                    } else null,
-                    recurrence = s.recurrence
+                    dueMinutes = if (s.dueDate == null) null else s.dueMinutes,
+                    reminderOffset = if (s.dueDate != null && s.dueMinutes != null) s.reminderOffset else null,
+                    recurrence = s.recurrence,
+                    estimateMinutes = s.estimateMinutes
                 ),
-                checklist = s.checklist
+                checklist = if (s.id == 0L) s.checklist else null,
+                tagIds = s.tagIds.toList()
             )
             _state.update { it.copy(saved = true) }
         }

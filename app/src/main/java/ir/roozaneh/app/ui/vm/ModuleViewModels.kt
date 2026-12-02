@@ -388,7 +388,7 @@ class RemindersViewModel(private val container: AppContainer) : ViewModel() {
 
     fun cancelReminder(taskId: Long) {
         viewModelScope.launch {
-            container.database.taskDao().setRemindAt(taskId, null)
+            container.database.taskDao().clearReminder(taskId)
             container.reminders.cancel(taskId)
             refresh()
         }

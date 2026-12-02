@@ -31,8 +31,29 @@ import java.util.Locale
 
 class MainActivity : FragmentActivity() {
 
+    companion object {
+        const val EXTRA_OPEN_TASK = "open_task_id"
+        const val EXTRA_QUICK_ADD = "quick_add"
+
+        /** Task to open from a notification / widget tap; consumed by AppRoot. */
+        val openTaskRequest = kotlinx.coroutines.flow.MutableStateFlow<Long?>(null)
+        val quickAddRequest = kotlinx.coroutines.flow.MutableStateFlow(false)
+    }
+
+    private fun handleIntent(intent: android.content.Intent?) {
+        val id = intent?.getLongExtra(EXTRA_OPEN_TASK, 0L) ?: 0L
+        if (id > 0) openTaskRequest.value = id
+        if (intent?.getBooleanExtra(EXTRA_QUICK_ADD, false) == true) quickAddRequest.value = true
+    }
+
+    override fun onNewIntent(intent: android.content.Intent) {
+        super.onNewIntent(intent)
+        handleIntent(intent)
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        if (savedInstanceState == null) handleIntent(intent)
         enableEdgeToEdge()
         val app = application as RoozanehApp
         val container = app.container
@@ -123,6 +144,8 @@ private fun LockGate(container: AppContainer, settings: AppSettings, persian: Bo
             onBiometricRequest = { requestBiometric() },
             onUnlocked = { unlocked = true }
         )
+    } else if (!settings.onboardingDone) {
+        ir.roozaneh.app.ui.screens.OnboardingScreen(persian = persian, onFinish = { vm.setOnboardingDone() })
     } else {
         AppRoot(container = container, settings = settings, persian = persian)
     }

@@ -53,10 +53,10 @@ interface TaskDao {
     @Query("SELECT * FROM tasks ORDER BY createdAt DESC")
     suspend fun getAll(): List<TaskEntity>
 
-    @Query("SELECT COUNT(*) FROM tasks WHERE status = 0 AND archived = 0 AND (dueDate IS NULL OR dueDate <= :day)")
+    @Query("SELECT COUNT(*) FROM tasks WHERE status = 0 AND archived = 0 AND parentId IS NULL AND (dueDate IS NULL OR dueDate <= :day)")
     fun observeOpenDueCount(day: Long): Flow<Int>
 
-    @Query("SELECT COUNT(*) FROM tasks WHERE status = 1 AND dueDate = :day")
+    @Query("SELECT COUNT(*) FROM tasks WHERE status = 1 AND archived = 0 AND parentId IS NULL AND dueDate = :day")
     fun observeDoneCount(day: Long): Flow<Int>
 
     @Query(
@@ -97,11 +97,39 @@ interface TaskDao {
     @Query("UPDATE tasks SET projectId = :projectId, updatedAt = :now WHERE id IN (:ids)")
     suspend fun moveToProject(ids: List<Long>, projectId: Long?, now: Long = System.currentTimeMillis())
 
+    @Query("UPDATE tasks SET remindAt = NULL, reminderOffset = NULL WHERE id = :id")
+    suspend fun clearReminder(id: Long)
+
     @Query("UPDATE tasks SET remindAt = :remindAt WHERE id = :id")
     suspend fun setRemindAt(id: Long, remindAt: Long?)
 
     @Query("SELECT * FROM tasks WHERE remindAt IS NOT NULL AND status = 0 AND archived = 0")
     suspend fun tasksWithReminders(): List<TaskEntity>
+
+    @Query("SELECT * FROM tasks WHERE reminderOffset IS NOT NULL AND status = 0 AND archived = 0")
+    suspend fun tasksWithReminderConfig(): List<TaskEntity>
+
+    @Query("SELECT COUNT(*) FROM tasks WHERE status = 0 AND archived = 0 AND parentId IS NULL AND dueDate < :today")
+    suspend fun overdueCount(today: Long): Int
+
+    @Query("SELECT * FROM tasks WHERE id IN (:ids)")
+    suspend fun getPlainMany(ids: List<Long>): List<TaskEntity>
+
+    /** The task itself plus every descendant (any depth). */
+    @Query(
+        "WITH RECURSIVE tree(id) AS (SELECT :rootId UNION ALL " +
+            "SELECT t.id FROM tasks t INNER JOIN tree ON t.parentId = tree.id) SELECT id FROM tree"
+    )
+    suspend fun treeIds(rootId: Long): List<Long>
+}
+
+@Dao
+interface BackupImportDao {
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun record(entity: BackupImportEntity): Long
+
+    @Query("SELECT COUNT(*) FROM backup_imports WHERE fingerprint = :fingerprint")
+    suspend fun exists(fingerprint: String): Int
 }
 
 @Dao
@@ -120,6 +148,9 @@ interface ChecklistDao {
 
     @Query("DELETE FROM checklist_items WHERE id = :id")
     suspend fun delete(id: Long)
+
+    @Query("SELECT * FROM checklist_items")
+    suspend fun all(): List<ChecklistItemEntity>
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertAll(items: List<ChecklistItemEntity>)

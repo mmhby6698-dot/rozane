@@ -86,26 +86,26 @@ fun FocusScreen(container: AppContainer, settings: AppSettings, persian: Boolean
                             FocusPhase.BREAK -> t(persian, "استراحت", "Break")
                             FocusPhase.IDLE -> t(persian, "تایمر تمرکز (پومودورو)", "Focus timer (Pomodoro)")
                         },
-                        color = Color.White, style = MaterialTheme.typography.titleMedium
+                        color = ir.roozaneh.app.ui.theme.heroContentColor(), style = MaterialTheme.typography.titleMedium
                     )
                     Spacer(Modifier.height(12.dp))
                     ProgressRing(
                         progress = if (active) state.progress(now) else 0f,
-                        size = 200.dp, stroke = 12.dp, color = Color.White, track = Color.White.copy(alpha = 0.25f)
+                        size = 200.dp, stroke = 12.dp, color = ir.roozaneh.app.ui.theme.heroContentColor(), track = ir.roozaneh.app.ui.theme.heroContentColor().copy(alpha = 0.25f)
                     ) {
                         Text(
                             PersianText.digits(if (active) "%02d:%02d".format(mm, ss) else "%02d:00".format(minutes), persian),
-                            style = MaterialTheme.typography.displaySmall, color = Color.White, fontWeight = FontWeight.Bold
+                            style = MaterialTheme.typography.displaySmall, color = ir.roozaneh.app.ui.theme.heroContentColor(), fontWeight = FontWeight.Bold
                         )
                     }
                     state.taskTitle?.takeIf { active }?.let {
-                        Spacer(Modifier.height(8.dp)); Text(it, color = Color.White.copy(alpha = 0.9f))
+                        Spacer(Modifier.height(8.dp)); Text(it, color = ir.roozaneh.app.ui.theme.heroContentColor().copy(alpha = 0.9f))
                     }
                     Spacer(Modifier.height(8.dp))
                     Text(
                         t(persian, "امروز: ", "Today: ") + PersianText.number(todayMinutes, persian) + t(persian, " دقیقه · ", " min · ") +
                             PersianText.number(todaySessions.size, persian) + t(persian, " جلسه", " sessions"),
-                        color = Color.White.copy(alpha = 0.85f), style = MaterialTheme.typography.bodySmall
+                        color = ir.roozaneh.app.ui.theme.heroContentColor().copy(alpha = 0.85f), style = MaterialTheme.typography.bodySmall
                     )
                 }
             }

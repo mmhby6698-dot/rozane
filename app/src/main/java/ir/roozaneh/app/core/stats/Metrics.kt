@@ -24,7 +24,7 @@ data class FocusFact(val taskId: Long?, val startedAt: Long, val seconds: Int)
 
 data class HabitFact(val id: Long, val daysMask: Int, val target: Int, val createdDay: Long)
 
-enum class Period { WEEK, MONTH, YEAR }
+enum class Period { DAY, WEEK, MONTH, YEAR }
 
 /** Inclusive epoch-day range. */
 data class DayRange(val start: Long, val end: Long) {
@@ -70,6 +70,7 @@ object Metrics {
 
     /** Period containing [today], shifted by [offset] periods (−1 = previous). */
     fun range(period: Period, today: Long, offset: Int = 0, jalali: Boolean = true): DayRange = when (period) {
+        Period.DAY -> DayRange(today + offset, today + offset)
         Period.WEEK -> {
             val start = weekStart(today, jalali) + offset * 7L
             DayRange(start, start + 6)

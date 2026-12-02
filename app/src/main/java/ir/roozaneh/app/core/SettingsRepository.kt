@@ -39,6 +39,7 @@ data class AppSettings(
     val breakMinutes: Int = 5,
     /** Accent palette key, see ui.theme.Accent. */
     val accent: String = "violet",
+    val uiStyle: String = "colorful",
     val quickAddNotification: Boolean = false
 )
 
@@ -50,6 +51,7 @@ class SettingsRepository(private val context: Context) {
         val calendar = booleanPreferencesKey("calendar_jalali")
         val dynamic = booleanPreferencesKey("dynamic_color")
         val accent = androidx.datastore.preferences.core.stringPreferencesKey("accent")
+        val uiStyle = androidx.datastore.preferences.core.stringPreferencesKey("ui_style")
         val quickAdd = booleanPreferencesKey("quick_add_notification")
         val notifications = booleanPreferencesKey("notifications_enabled")
         val digest = booleanPreferencesKey("digest_enabled")
@@ -92,6 +94,7 @@ class SettingsRepository(private val context: Context) {
             focusMinutes = p[Keys.focus] ?: 25,
             breakMinutes = p[Keys.breakMin] ?: 5,
             accent = p[Keys.accent] ?: "violet",
+            uiStyle = p[Keys.uiStyle] ?: "colorful",
             quickAddNotification = p[Keys.quickAdd] ?: false
         )
     }
@@ -101,6 +104,7 @@ class SettingsRepository(private val context: Context) {
     suspend fun setCalendarJalali(value: Boolean) = put { it[Keys.calendar] = value }
     suspend fun setDynamicColor(value: Boolean) = put { it[Keys.dynamic] = value }
     suspend fun setAccent(value: String) = put { it[Keys.accent] = value }
+    suspend fun setUiStyle(value: String) = put { it[Keys.uiStyle] = value }
     suspend fun setQuickAddNotification(value: Boolean) = put { it[Keys.quickAdd] = value }
     suspend fun setNotifications(value: Boolean) = put { it[Keys.notifications] = value }
     suspend fun setDigest(enabled: Boolean) = put { it[Keys.digest] = enabled }

@@ -15,6 +15,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Backspace
 import androidx.compose.material.icons.outlined.CalendarMonth
+import androidx.compose.material.icons.outlined.BarChart
 import androidx.compose.material.icons.outlined.Checklist
 import androidx.compose.material.icons.outlined.Fingerprint
 import androidx.compose.material.icons.outlined.GridView
@@ -109,7 +110,7 @@ private val bottomDestinations = listOf(
     BottomDestination(Routes.DASHBOARD, Icons.Outlined.Today, "امروز", "Today"),
     BottomDestination(Routes.TASKS, Icons.Outlined.Checklist, "کارها", "Tasks"),
     BottomDestination(Routes.CALENDAR, Icons.Outlined.CalendarMonth, "تقویم", "Calendar"),
-    BottomDestination(Routes.HABITS, Icons.Outlined.Loop, "عادت‌ها", "Habits"),
+    BottomDestination(Routes.REPORTS, Icons.Outlined.BarChart, "نمودار", "Charts"),
     BottomDestination(Routes.MORE, Icons.Outlined.GridView, "بیشتر", "More")
 )
 
@@ -126,6 +127,8 @@ fun AppRoot(container: AppContainer, settings: AppSettings, persian: Boolean) {
     val backStackEntry by navController.currentBackStackEntryAsState()
     val route = backStackEntry?.destination?.route ?: Routes.DASHBOARD
     var editor by remember { mutableStateOf<EditorTarget?>(null) }
+    var tasksShowHabits by remember { mutableStateOf(false) }
+    var openHabitsPane by remember { mutableStateOf(false) }
     val openTask by ir.roozaneh.app.MainActivity.openTaskRequest.collectAsState()
     LaunchedEffect(openTask) {
         openTask?.let {
@@ -183,7 +186,7 @@ fun AppRoot(container: AppContainer, settings: AppSettings, persian: Boolean) {
                     title = {
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
                             Text(
-                                titleFor(route, persian),
+                                titleFor(route, persian, tasksShowHabits),
                                 style = MaterialTheme.typography.titleMedium,
                                 fontWeight = FontWeight.Bold
                             )
@@ -234,7 +237,7 @@ fun AppRoot(container: AppContainer, settings: AppSettings, persian: Boolean) {
                 }
             },
             floatingActionButton = {
-                if (route == Routes.DASHBOARD || route == Routes.TASKS) {
+                if (route == Routes.DASHBOARD || (route == Routes.TASKS && !tasksShowHabits)) {
                     FloatingActionButton(
                         onClick = { editor = EditorTarget() },
                         containerColor = MaterialTheme.colorScheme.primary,
@@ -260,7 +263,7 @@ fun AppRoot(container: AppContainer, settings: AppSettings, persian: Boolean) {
                         onOpenTask = { id -> editor = EditorTarget(taskId = id) },
                         onNewTask = { editor = EditorTarget() },
                         onOpenCalendar = { go(Routes.CALENDAR) },
-                        onOpenHabits = { go(Routes.HABITS) },
+                        onOpenHabits = { openHabitsPane = true; go(Routes.TASKS) },
                         onOpenReports = { go(Routes.REPORTS) },
                         onOpenReminders = { go(Routes.REMINDERS) }
                     )
@@ -270,7 +273,12 @@ fun AppRoot(container: AppContainer, settings: AppSettings, persian: Boolean) {
                         container = container,
                         settings = settings,
                         persian = persian,
-                        onOpenTask = { id -> editor = EditorTarget(taskId = id) }
+                        onOpenTask = { id -> editor = EditorTarget(taskId = id) },
+                        startOnHabits = openHabitsPane,
+                        onPaneChange = { habits ->
+                            tasksShowHabits = habits
+                            if (habits) openHabitsPane = false
+                        }
                     )
                 }
                 composable(Routes.CALENDAR) {
@@ -283,7 +291,15 @@ fun AppRoot(container: AppContainer, settings: AppSettings, persian: Boolean) {
                     )
                 }
                 composable(Routes.HABITS) {
-                    HabitsScreen(container = container, persian = persian)
+                    // Kept so old links still work; habits now live under Tasks.
+                    TasksScreen(
+                        container = container,
+                        settings = settings,
+                        persian = persian,
+                        onOpenTask = { id -> editor = EditorTarget(taskId = id) },
+                        startOnHabits = true,
+                        onPaneChange = { }
+                    )
                 }
                 composable(Routes.MORE) {
                     MoreScreen(
@@ -365,14 +381,14 @@ fun AppRoot(container: AppContainer, settings: AppSettings, persian: Boolean) {
     }
 }
 
-private fun titleFor(route: String, persian: Boolean): String = when (route) {
+private fun titleFor(route: String, persian: Boolean, habitsPane: Boolean = false): String = when (route) {
     Routes.DASHBOARD -> t(persian, "روزانه", "Roozaneh")
-    Routes.TASKS -> t(persian, "کارها", "Tasks")
+    Routes.TASKS -> if (habitsPane) t(persian, "عادت‌ها", "Habits") else t(persian, "کارها", "Tasks")
     Routes.CALENDAR -> t(persian, "تقویم", "Calendar")
     Routes.HABITS -> t(persian, "عادت‌ها", "Habits")
     Routes.MORE -> t(persian, "بیشتر", "More")
     Routes.PROJECTS -> t(persian, "پروژه‌ها", "Projects")
-    Routes.REPORTS -> t(persian, "گزارش‌ها", "Reports")
+    Routes.REPORTS -> t(persian, "نمودار", "Charts")
     Routes.TEMPLATES -> t(persian, "قالب‌ها", "Templates")
     Routes.SEARCH -> t(persian, "جست‌وجو و آرشیو", "Search & archive")
     Routes.REMINDERS -> t(persian, "یادآوری‌ها", "Reminders")

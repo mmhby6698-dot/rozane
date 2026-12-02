@@ -65,6 +65,10 @@ class SettingsViewModel(private val container: AppContainer) : ViewModel() {
         viewModelScope.launch { container.settings.setQuickAddNotification(value) }
     }
 
+    fun setUiStyle(value: String) {
+        viewModelScope.launch { container.settings.setUiStyle(value) }
+    }
+
     fun setAccent(value: String) {
         viewModelScope.launch { container.settings.setAccent(value) }
     }

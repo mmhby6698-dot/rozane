@@ -74,7 +74,8 @@ class MainActivity : FragmentActivity() {
                     else -> Locale.getDefault().language == "fa"
                 }
             }
-            val dark = when (current?.theme) {
+            val style = ir.roozaneh.app.ui.theme.UiStyle.of(current?.uiStyle)
+            val dark = style.forcedDark ?: when (current?.theme) {
                 "dark" -> true
                 "light" -> false
                 else -> androidx.compose.foundation.isSystemInDarkTheme()
@@ -84,6 +85,7 @@ class MainActivity : FragmentActivity() {
                 darkTheme = dark,
                 dynamicColor = current?.dynamicColor ?: false,
                 accent = current?.accent ?: "violet",
+                style = current?.uiStyle ?: "colorful",
                 rtl = persian
             ) {
                 if (current == null) {

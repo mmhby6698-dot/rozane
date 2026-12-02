@@ -32,6 +32,10 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -60,7 +64,9 @@ fun TasksScreen(
     container: AppContainer,
     settings: AppSettings,
     persian: Boolean,
-    onOpenTask: (Long) -> Unit
+    onOpenTask: (Long) -> Unit,
+    startOnHabits: Boolean = false,
+    onPaneChange: (Boolean) -> Unit = {}
 ) {
     val vm = containerViewModel(container) { TasksViewModel(it) }
     val tasks by vm.visible.collectAsStateWithLifecycle()
@@ -73,8 +79,27 @@ fun TasksScreen(
 
     var showMove by remember { mutableStateOf(false) }
     var confirmDelete by remember { mutableStateOf(false) }
+    var showHabits by remember { mutableStateOf(startOnHabits) }
+    LaunchedEffect(startOnHabits) { if (startOnHabits) showHabits = true }
+    LaunchedEffect(showHabits) { onPaneChange(showHabits) }
 
     Column(Modifier.fillMaxSize()) {
+        SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp)) {
+            SegmentedButton(
+                selected = !showHabits,
+                onClick = { showHabits = false },
+                shape = SegmentedButtonDefaults.itemShape(0, 2)
+            ) { Text(t(persian, "کارها", "Tasks")) }
+            SegmentedButton(
+                selected = showHabits,
+                onClick = { showHabits = true },
+                shape = SegmentedButtonDefaults.itemShape(1, 2)
+            ) { Text(t(persian, "عادت‌ها", "Habits")) }
+        }
+        if (showHabits) {
+            HabitsScreen(container = container, persian = persian, modifier = Modifier.weight(1f).fillMaxWidth())
+            return@Column
+        }
         if (selection.isNotEmpty()) {
             Surface(color = MaterialTheme.colorScheme.primaryContainer) {
                 Row(

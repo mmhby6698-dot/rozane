@@ -175,8 +175,8 @@ fun MoreScreen(
             MoreRow(
                 icon = Icons.Outlined.BarChart,
                 tint = Coral,
-                title = t(persian, "گزارش‌ها و تحلیل", "Reports & analytics"),
-                subtitle = t(persian, "روند هفتگی، آمار پروژه‌ها و عادت‌ها", "Weekly trend, project and habit statistics"),
+                title = t(persian, "نمودار پیشرفت", "Progress charts"),
+                subtitle = t(persian, "روند، نقشه حرارتی، عادت‌ها و تفکیک پروژه‌ها", "Trends, heatmaps, habits and project breakdowns"),
                 persian = persian,
                 onClick = onReports
             )

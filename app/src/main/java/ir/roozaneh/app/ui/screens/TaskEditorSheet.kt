@@ -26,6 +26,10 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.CalendarMonth
+import androidx.compose.material.icons.outlined.Flag
+import androidx.compose.material.icons.outlined.Folder
+import androidx.compose.material.icons.outlined.ExpandMore
+import androidx.compose.material.icons.outlined.ExpandLess
 import androidx.compose.material.icons.outlined.Timer
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Delete
@@ -94,6 +98,7 @@ fun TaskEditorSheet(
     var showTime by remember { mutableStateOf(false) }
     var showDelete by remember { mutableStateOf(false) }
     var checklistDraft by remember { mutableStateOf("") }
+    var detailsOpen by remember { mutableStateOf(taskId != 0L) }
     var subtaskDraft by remember { mutableStateOf("") }
     val requestReminderPermissions = ir.roozaneh.app.ui.components.rememberReminderPermissionRequester()
 
@@ -151,7 +156,26 @@ fun TaskEditorSheet(
             )
             if (taskId == 0L) {
                 SmartParsePreview(state.title, persian, settings.calendarJalali, onApply = vm::applySmartParse)
+                Row(
+                    Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    AssistChip(onClick = { showDate = true }, leadingIcon = { Icon(Icons.Outlined.CalendarMonth, null, Modifier.size(16.dp)) },
+                        label = { Text(state.dueDate?.let { DateFormatting.full(it, persian, settings.calendarJalali) } ?: t(persian, "تاریخ", "Date"), maxLines = 1) })
+                    AssistChip(onClick = { if (state.dueDate == null) showDate = true else showTime = true }, leadingIcon = { Icon(Icons.Outlined.Schedule, null, Modifier.size(16.dp)) },
+                        label = { Text(state.dueMinutes?.let { DateFormatting.time(it, persian) } ?: t(persian, "ساعت", "Time")) })
+                    AssistChip(onClick = { detailsOpen = true }, leadingIcon = { Icon(Icons.Outlined.Flag, null, Modifier.size(16.dp)) },
+                        label = { Text(priorityLabel(state.priority, persian)) })
+                    AssistChip(onClick = { detailsOpen = true }, leadingIcon = { Icon(Icons.Outlined.Folder, null, Modifier.size(16.dp)) },
+                        label = { Text(state.projects.firstOrNull { it.id == state.projectId }?.name ?: t(persian, "پروژه", "Project"), maxLines = 1) })
+                }
+                TextButton(onClick = { detailsOpen = !detailsOpen }, modifier = Modifier.fillMaxWidth()) {
+                    Icon(if (detailsOpen) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore, null)
+                    Spacer(Modifier.width(6.dp))
+                    Text(if (detailsOpen) t(persian, "بستن جزئیات", "Hide details") else t(persian, "جزئیات بیشتر", "More details"))
+                }
             }
+            if (taskId != 0L || detailsOpen) {
             OutlinedTextField(
                 value = state.notes,
                 onValueChange = vm::setNotes,
@@ -353,6 +377,8 @@ fun TaskEditorSheet(
                     }
                 }
             }
+
+            } // details
 
             Spacer(Modifier.height(4.dp))
             Button(

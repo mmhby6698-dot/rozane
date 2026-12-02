@@ -101,15 +101,15 @@ fun DashboardScreen(
                 run {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
-                            Text(if (persian) "سلام 👋" else "Hello 👋", style = MaterialTheme.typography.titleMedium, color = Color.White.copy(alpha = 0.85f))
+                            Text(if (persian) "سلام 👋" else "Hello 👋", style = MaterialTheme.typography.titleMedium, color = ir.roozaneh.app.ui.theme.heroContentColor().copy(alpha = 0.85f))
                             Spacer(Modifier.height(4.dp))
-                            Text(DateFormatting.full(today, persian, settings.calendarJalali), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, color = Color.White)
-                            Text(DateFormatting.weekday(today, persian, short = false), style = MaterialTheme.typography.bodyMedium, color = Color.White.copy(alpha = 0.8f))
+                            Text(DateFormatting.full(today, persian, settings.calendarJalali), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, color = ir.roozaneh.app.ui.theme.heroContentColor())
+                            Text(DateFormatting.weekday(today, persian, short = false), style = MaterialTheme.typography.bodyMedium, color = ir.roozaneh.app.ui.theme.heroContentColor().copy(alpha = 0.8f))
                             Spacer(Modifier.height(12.dp))
-                            Text(if (totalToday == 0) t(persian, "برای امروز برنامه‌ای ثبت نشده", "No tasks scheduled today") else if (persian) "${ir.roozaneh.app.core.PersianText.number(doneToday, true)} از ${ir.roozaneh.app.core.PersianText.number(totalToday, true)} کار امروز انجام شده" else "$doneToday of $totalToday tasks done", style = MaterialTheme.typography.bodySmall, color = Color.White.copy(alpha = 0.9f))
+                            Text(if (totalToday == 0) t(persian, "برای امروز برنامه‌ای ثبت نشده", "No tasks scheduled today") else if (persian) "${ir.roozaneh.app.core.PersianText.number(doneToday, true)} از ${ir.roozaneh.app.core.PersianText.number(totalToday, true)} کار امروز انجام شده" else "$doneToday of $totalToday tasks done", style = MaterialTheme.typography.bodySmall, color = ir.roozaneh.app.ui.theme.heroContentColor().copy(alpha = 0.9f))
                         }
-                        ProgressRing(progress = if (totalToday == 0) 0f else doneToday.toFloat() / totalToday, size = 84.dp, stroke = 8.dp, color = Color.White, track = Color.White.copy(alpha = 0.22f)) {
-                            Text(if (totalToday == 0) "—" else "${(doneToday * 100 / totalToday)}%", style = MaterialTheme.typography.titleSmall, color = Color.White, fontWeight = FontWeight.Bold)
+                        ProgressRing(progress = if (totalToday == 0) 0f else doneToday.toFloat() / totalToday, size = 84.dp, stroke = 8.dp, color = ir.roozaneh.app.ui.theme.heroContentColor(), track = ir.roozaneh.app.ui.theme.heroContentColor().copy(alpha = 0.22f)) {
+                            Text(if (totalToday == 0) "—" else "${(doneToday * 100 / totalToday)}%", style = MaterialTheme.typography.titleSmall, color = ir.roozaneh.app.ui.theme.heroContentColor(), fontWeight = FontWeight.Bold)
                         }
                     }
                 }
@@ -190,7 +190,7 @@ fun DashboardScreen(
         }
 
         if (weekly.isNotEmpty()) {
-            item { SectionTitle(text = t(persian, "هفته گذشته", "Last 7 days"), trailing = { TextButton(onClick = onOpenReports) { Text(t(persian, "گزارش", "Reports"), style = MaterialTheme.typography.labelLarge) } }) }
+            item { SectionTitle(text = t(persian, "هفته گذشته", "Last 7 days"), trailing = { TextButton(onClick = onOpenReports) { Text(t(persian, "نمودار", "Charts"), style = MaterialTheme.typography.labelLarge) } }) }
             item {
                 Card(shape = RoundedCornerShape(20.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
                     Column(Modifier.padding(16.dp)) {

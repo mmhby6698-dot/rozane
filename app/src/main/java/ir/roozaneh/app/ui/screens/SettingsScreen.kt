@@ -81,6 +81,10 @@ fun SettingsScreen(container: AppContainer, settings: AppSettings, persian: Bool
 
         item {
             SettingsCard(icon = Icons.Outlined.Palette, title = t(persian, "ظاهر", "Appearance")) {
+                Text(t(persian, "سبک ظاهری", "Visual style"), style = MaterialTheme.typography.labelMedium)
+                Spacer(Modifier.height(6.dp))
+                ir.roozaneh.app.ui.theme.StylePicker(selected = current.uiStyle, persian = persian, onSelect = vm::setUiStyle)
+                Spacer(Modifier.height(12.dp))
                 Text(t(persian, "پوسته", "Theme"), style = MaterialTheme.typography.labelMedium)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     listOf(
@@ -91,6 +95,7 @@ fun SettingsScreen(container: AppContainer, settings: AppSettings, persian: Bool
                         FilterChip(
                             selected = current.theme == value,
                             onClick = { vm.setTheme(value) },
+                            enabled = ir.roozaneh.app.ui.theme.UiStyle.of(current.uiStyle).forcedDark == null,
                             label = { Text(label) }
                         )
                     }

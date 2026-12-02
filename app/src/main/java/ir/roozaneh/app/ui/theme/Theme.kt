@@ -200,34 +200,41 @@ fun RoozanehTheme(
     dynamicColor: Boolean,
     rtl: Boolean,
     accent: String = "violet",
+    style: String = "colorful",
     content: @Composable () -> Unit
 ) {
     val context = LocalContext.current
+    val ui = UiStyle.of(style)
+    val effectiveDark = ui.forcedDark ?: darkTheme
     val a = Accent.of(accent)
+    val allowDynamic = dynamicColor && ui != UiStyle.NIGHT && ui != UiStyle.SHADE
     val colors = when {
-        dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S ->
-            if (darkTheme) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
-        darkTheme -> darkScheme(a)
-        else -> lightScheme(a)
+        allowDynamic && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S ->
+            if (effectiveDark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
+        else -> colorsFor(ui, effectiveDark, a)
     }
+    val look = lookFor(ui, effectiveDark, a)
     val brand = Brand(
-        if (darkTheme) listOf(a.deep, a.light.copy(alpha = 0.85f).compositeOver(Night)) else listOf(colors.primary, a.deep, a.third.copy(alpha = 0.9f).compositeOver(a.deep)),
+        if (!look.heroGradient) listOf(colors.surface, colors.surface)
+        else if (effectiveDark) listOf(colors.primaryContainer, colors.surface, colors.primary.copy(alpha = 0.55f).compositeOver(colors.background))
+        else listOf(colors.primary, a.deep, colors.tertiary.copy(alpha = 0.9f).compositeOver(a.deep)),
         a
     )
     val view = LocalContext.current as? Activity
     SideEffect {
         view?.let {
-            WindowCompat.getInsetsController(it.window, it.window.decorView).isAppearanceLightStatusBars = !darkTheme
+            WindowCompat.getInsetsController(it.window, it.window.decorView).isAppearanceLightStatusBars = !effectiveDark
         }
     }
     CompositionLocalProvider(
         LocalLayoutDirection provides if (rtl) LayoutDirection.Rtl else LayoutDirection.Ltr,
-        LocalBrand provides brand
+        LocalBrand provides brand,
+        LocalStyleLook provides look
     ) {
         MaterialTheme(
             colorScheme = colors,
-            typography = RoozanehTypography,
-            shapes = RoozanehShapes,
+            typography = typographyFor(ui),
+            shapes = shapesFor(ui),
             content = content
         )
     }
@@ -235,21 +242,32 @@ fun RoozanehTheme(
 
 /** Gradient hero header used on Today and Reports. */
 @Composable
+fun heroContentColor(): Color {
+    val look = LocalStyleLook.current
+    return if (look.heroGradient) Color.White else MaterialTheme.colorScheme.onSurface
+}
+
+@Composable
 fun HeroHeader(modifier: androidx.compose.ui.Modifier = androidx.compose.ui.Modifier, content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit) {
     val brand = LocalBrand.current
-    androidx.compose.foundation.layout.Column(
-        modifier
-            .shadow(14.dp, RoozanehShapes.large, ambientColor = brand.gradient.first(), spotColor = brand.gradient.first())
-            .clip(RoozanehShapes.large)
+    val look = LocalStyleLook.current
+    val shape = MaterialTheme.shapes.large
+    val base = modifier.clip(shape)
+    val decorated = if (look.heroGradient) {
+        base
+            .shadow(14.dp, shape, ambientColor = brand.gradient.first(), spotColor = brand.gradient.first())
             .background(androidx.compose.ui.graphics.Brush.linearGradient(brand.gradient))
             .drawBehind {
-                // soft decorative circles
                 drawCircle(Color.White.copy(alpha = 0.08f), radius = size.minDimension * 0.55f, center = androidx.compose.ui.geometry.Offset(size.width * 0.05f, size.height * 0.1f))
                 drawCircle(Color.White.copy(alpha = 0.06f), radius = size.minDimension * 0.4f, center = androidx.compose.ui.geometry.Offset(size.width * 0.95f, size.height))
             }
-            .padding(20.dp),
-        content = content
-    )
+    } else {
+        val border = if (look.hairlineCards) MaterialTheme.colorScheme.outline.copy(alpha = 0.7f) else MaterialTheme.colorScheme.outline.copy(alpha = 0.25f)
+        base
+            .background(MaterialTheme.colorScheme.surface)
+            .border(if (look.style == UiStyle.SHADE) 2.dp else 1.dp, border, shape)
+    }
+    androidx.compose.foundation.layout.Column(decorated.padding(20.dp), content = content)
 }
 
 @Composable

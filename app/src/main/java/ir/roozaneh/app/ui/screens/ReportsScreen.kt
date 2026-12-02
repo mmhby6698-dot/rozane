@@ -37,6 +37,9 @@ import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -91,6 +94,9 @@ fun ReportsScreen(container: AppContainer, persian: Boolean) {
     val satFirst = ui.jalali
     val heatLabels = if (persian) WEEK_FA else if (satFirst) WEEK_EN_SAT else WEEK_EN_MON
 
+    var chartFocus by remember { mutableStateOf("overview") }
+    fun show(id: String) = chartFocus == "overview" || chartFocus == id
+
     LazyColumn(
         contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
@@ -107,6 +113,7 @@ fun ReportsScreen(container: AppContainer, persian: Boolean) {
                         ) {
                             Text(
                                 when (per) {
+                                    Period.DAY -> t(persian, "روز", "Day")
                                     Period.WEEK -> t(persian, "هفته", "Week")
                                     Period.MONTH -> t(persian, "ماه", "Month")
                                     Period.YEAR -> t(persian, "سال", "Year")
@@ -150,27 +157,42 @@ fun ReportsScreen(container: AppContainer, persian: Boolean) {
 
         if (!ui.loaded || s == null || p == null) return@LazyColumn
 
-        // Hero summary
         item {
+            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                listOf(
+                    "overview" to t(persian, "نمای کلی", "Overview"),
+                    "trend" to t(persian, "روند", "Trend"),
+                    "heat" to t(persian, "نقشه حرارتی", "Heatmap"),
+                    "habits" to t(persian, "عادت‌ها", "Habits"),
+                    "break" to t(persian, "تفکیک", "Breakdown"),
+                    "hours" to t(persian, "ساعت‌ها", "Hours"),
+                    "burn" to t(persian, "فرسایش", "Burndown"),
+                    "focus" to t(persian, "تمرکز", "Focus")
+                ).forEach { (id, label) ->
+                    FilterChip(selected = chartFocus == id, onClick = { chartFocus = id }, label = { Text(label) })
+                }
+            }
+        }
+
+        if (show("overview")) item {
             ir.roozaneh.app.ui.theme.HeroHeader(Modifier.fillMaxWidth()) {
-                Text(title, style = MaterialTheme.typography.labelLarge, color = Color.White.copy(alpha = 0.85f))
+                Text(title, style = MaterialTheme.typography.labelLarge, color = ir.roozaneh.app.ui.theme.heroContentColor().copy(alpha = 0.85f))
                 Row(verticalAlignment = Alignment.Bottom) {
-                    Text(PersianText.number(s.completed, persian), style = MaterialTheme.typography.displaySmall, color = Color.White, fontWeight = FontWeight.Bold)
+                    Text(PersianText.number(s.completed, persian), style = MaterialTheme.typography.displaySmall, color = ir.roozaneh.app.ui.theme.heroContentColor(), fontWeight = FontWeight.Bold)
                     Spacer(Modifier.width(8.dp))
-                    Text(t(persian, "کار انجام شد", "tasks done"), style = MaterialTheme.typography.titleMedium, color = Color.White.copy(alpha = 0.9f), modifier = Modifier.padding(bottom = 6.dp))
+                    Text(t(persian, "کار انجام شد", "tasks done"), style = MaterialTheme.typography.titleMedium, color = ir.roozaneh.app.ui.theme.heroContentColor().copy(alpha = 0.9f), modifier = Modifier.padding(bottom = 6.dp))
                 }
                 Metrics.delta(s.completed, p.completed)?.let { d ->
                     Text(
                         (if (d >= 0) "▲ " else "▼ ") + PersianText.number(kotlin.math.abs(d), persian) + t(persian, "٪ نسبت به دوره قبل", "% vs previous period"),
-                        style = MaterialTheme.typography.bodyMedium, color = Color.White
+                        style = MaterialTheme.typography.bodyMedium, color = ir.roozaneh.app.ui.theme.heroContentColor()
                     )
                 }
-                ui.insights.firstOrNull()?.let { Text(if (persian) it.fa else it.en, style = MaterialTheme.typography.bodySmall, color = Color.White.copy(alpha = 0.85f), modifier = Modifier.padding(top = 6.dp)) }
+                ui.insights.firstOrNull()?.let { Text(if (persian) it.fa else it.en, style = MaterialTheme.typography.bodySmall, color = ir.roozaneh.app.ui.theme.heroContentColor().copy(alpha = 0.85f), modifier = Modifier.padding(top = 6.dp)) }
             }
         }
 
-        // KPIs
-        item {
+        if (show("overview") || show("trend")) item {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     Kpi(t(persian, "انجام‌شده", "Completed"), PersianText.number(s.completed, persian), Metrics.delta(s.completed, p.completed), persian, Mint, Modifier.weight(1f))
@@ -188,15 +210,17 @@ fun ReportsScreen(container: AppContainer, persian: Boolean) {
             }
         }
 
-        // Trend
-        item {
+        if (show("trend") || show("overview")) item {
             ChartCard(t(persian, "روند انجام کارها", "Completion trend"), t(persian, "خط‌چین: دوره قبل · برای جزئیات لمس کنید", "Dashed: previous period · tap for details")) {
-                TrendChart(ui.trend, ui.previousTrend, labels, persian, color = Violet)
+                val dayMode = period == Period.DAY
+                val trendValues = if (dayMode) ui.hourTrend else ui.trend
+                val prevValues = if (dayMode) ui.previousHourTrend else ui.previousTrend
+                val trendLabels = if (dayMode) (0..23).map { PersianText.number(it, persian) } else labels
+                TrendChart(trendValues, prevValues, trendLabels, persian, color = MaterialTheme.colorScheme.primary, height = 220.dp)
             }
         }
 
-        // Review & insights
-        item {
+        if (show("overview")) item {
             ChartCard(t(persian, "مرور و بینش‌ها", "Review & insights"), null) {
                 ui.insights.forEach { ins ->
                     Row(Modifier.padding(vertical = 5.dp), verticalAlignment = Alignment.Top) {
@@ -219,16 +243,15 @@ fun ReportsScreen(container: AppContainer, persian: Boolean) {
             }
         }
 
-        // Heatmaps
-        item {
+        if (show("heat")) item {
             ChartCard(t(persian, "نقشه حرارتی کارها (۱۸ هفته)", "Task heatmap (18 weeks)"), null) {
-                Heatmap(ui.taskHeat, Violet, heatLabels, persian)
+                Heatmap(ui.taskHeat, MaterialTheme.colorScheme.primary, heatLabels, persian, cell = 16.dp)
             }
         }
-        if (ui.habits.isNotEmpty()) {
+        if (ui.habits.isNotEmpty() && (show("habits") || show("heat"))) {
             item {
                 ChartCard(t(persian, "نقشه حرارتی عادت‌ها", "Habit heatmap"), null) {
-                    Heatmap(ui.habitHeat, Mint, heatLabels, persian)
+                    Heatmap(ui.habitHeat, Mint, heatLabels, persian, cell = 16.dp)
                 }
             }
             item {
@@ -259,7 +282,8 @@ fun ReportsScreen(container: AppContainer, persian: Boolean) {
             }
         }
 
-        // Breakdown by priority / project / tag
+        if (show("break")) {
+        // Breakdown
         if (ui.priorities.isNotEmpty()) {
             item {
                 ChartCard(t(persian, "بر اساس اولویت", "By priority"), null) {
@@ -287,15 +311,14 @@ fun ReportsScreen(container: AppContainer, persian: Boolean) {
             }
         }
 
-        // Hour × weekday
-        item {
+        } // end breakdown
+        if (show("hours") || (chartFocus == "overview" && period == Period.DAY)) item {
             ChartCard(t(persian, "ساعت‌های پربازده", "Productive hours"), t(persian, "تعداد کارهای انجام‌شده بر اساس روز هفته و ساعت", "Completions by weekday and hour")) {
-                HourWeekdayGrid(ui.grid, if (persian) WEEK_FA else WEEK_EN_SAT, persian, Amber)
+                HourWeekdayGrid(ui.grid, if (persian) WEEK_FA else WEEK_EN_SAT, persian, MaterialTheme.colorScheme.tertiary)
             }
         }
 
-        // Burndown
-        item {
+        if (show("burn")) item {
             ChartCard(t(persian, "نمودار فرسایش (Burndown)", "Burndown"), t(persian, "کارهای باز در پایان هر روز · خط‌چین: مسیر ایده‌آل", "Open tasks at end of each day · dashed: ideal")) {
                 Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     FilterChip(ui.controls.burndownProject == null, { vm.setBurndownProject(null) }, { Text(t(persian, "همه", "All")) })
@@ -316,14 +339,16 @@ fun ReportsScreen(container: AppContainer, persian: Boolean) {
             }
         }
 
+        if (show("focus") || show("overview")) {
         // Focus
         if (ui.focusTrend.any { it > 0 }) {
             item {
                 ChartCard(t(persian, "زمان تمرکز (دقیقه)", "Focus time (min)"), null) {
-                    BarChart(ui.focusTrend, labels, Violet, highlight = null)
+                    BarChart(ui.focusTrend, labels, MaterialTheme.colorScheme.primary, height = 180.dp, highlight = null)
                 }
             }
         }
+        } // end focus
 
         if (s.completed == 0 && ui.openTotal == 0) {
             item {
@@ -408,7 +433,8 @@ private fun dayLabel(day: Long, jalali: Boolean, persian: Boolean): String =
     else PersianText.number(LocalDate.ofEpochDay(day).dayOfMonth, persian)
 
 private fun bucketLabels(ui: ReportUi, persian: Boolean): List<String> = when (ui.controls.period) {
-    Period.WEEK -> ui.buckets.map { DateFormatting.weekday(it.range.start, persian).take(if (persian) 6 else 3) }
+    Period.DAY -> ui.buckets.map { DateFormatting.weekday(it.range.start, persian) }
+        Period.WEEK -> ui.buckets.map { DateFormatting.weekday(it.range.start, persian).take(if (persian) 6 else 3) }
     Period.MONTH -> ui.buckets.map { PersianText.number(it.label, persian) }
     Period.YEAR -> ui.buckets.map {
         if (ui.jalali) DateFormatting.monthName(it.label, persian).take(if (persian) 5 else 3)
@@ -419,6 +445,7 @@ private fun bucketLabels(ui: ReportUi, persian: Boolean): List<String> = when (u
 private fun periodTitle(ui: ReportUi, persian: Boolean): String {
     val r = ui.range
     return when (ui.controls.period) {
+        Period.DAY -> DateFormatting.full(r.start, persian, ui.jalali) + " · " + DateFormatting.weekday(r.start, persian, short = false)
         Period.WEEK -> DateFormatting.full(r.start, persian, ui.jalali) + " – " + DateFormatting.full(r.end, persian, ui.jalali)
         Period.MONTH -> if (ui.jalali) {
             val j = Jalali.fromEpochDay(r.start); DateFormatting.monthYear(j[0], j[1], persian)

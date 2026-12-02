@@ -145,4 +145,13 @@ class MetricsTest {
         val s = Metrics.summarize(emptyList(), emptyList(), DayRange(today, today), today, zone)
         assertTrue(Metrics.insights(s, s, List(7) { IntArray(24) }, emptyList(), null).isNotEmpty())
     }
+
+    @Test fun dayRangeIsSingleDay() {
+        val today = 20_000L
+        val r = Metrics.range(Period.DAY, today, 0)
+        assertEquals(today, r.start)
+        assertEquals(today, r.end)
+        assertEquals(today - 1, Metrics.range(Period.DAY, today, -1).start)
+        assertEquals(1, Metrics.buckets(Period.DAY, r).size)
+    }
 }

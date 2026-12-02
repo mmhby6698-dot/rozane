@@ -72,12 +72,27 @@ class DashboardViewModel(private val container: AppContainer) : ViewModel() {
     }
 }
 
+/** Built-in smart lists (like Todoist/TickTick filters). */
+enum class SmartList { ALL, TODAY, OVERDUE, NEXT7, NO_DATE, URGENT }
+
 data class TaskFilters(
     val projectId: Long? = null,
     val showCompleted: Boolean = true,
     val priority: Int? = null,
-    val onlyToday: Boolean = false
-)
+    val smart: SmartList = SmartList.ALL,
+    val tagId: Long? = null
+) {
+    val onlyToday: Boolean get() = smart == SmartList.TODAY
+
+    fun matches(t: TaskEntity, tagIds: List<Long>, today: Long): Boolean = when (smart) {
+        SmartList.ALL -> true
+        SmartList.TODAY -> t.dueDate == today || (t.status == 0 && t.dueDate != null && t.dueDate < today)
+        SmartList.OVERDUE -> t.status == 0 && t.dueDate != null && t.dueDate < today
+        SmartList.NEXT7 -> t.dueDate != null && t.dueDate in today..(today + 7)
+        SmartList.NO_DATE -> t.dueDate == null
+        SmartList.URGENT -> t.priority == 3
+    } && (tagId == null || tagId in tagIds)
+}
 
 class TasksViewModel(private val container: AppContainer) : ViewModel() {
 
@@ -103,7 +118,7 @@ class TasksViewModel(private val container: AppContainer) : ViewModel() {
             (f.projectId == null || t.projectId == f.projectId) &&
                 (f.showCompleted || t.status == 0) &&
                 (f.priority == null || t.priority == f.priority) &&
-                (!f.onlyToday || t.dueDate == today) &&
+                f.matches(t, item.tags.map { it.id }, today) &&
                 t.archived == archived
         }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
@@ -111,7 +126,12 @@ class TasksViewModel(private val container: AppContainer) : ViewModel() {
     fun setProject(id: Long?) = _filters.update { it.copy(projectId = id) }
     fun setShowCompleted(value: Boolean) = _filters.update { it.copy(showCompleted = value) }
     fun setPriority(p: Int?) = _filters.update { it.copy(priority = p) }
-    fun setOnlyToday(value: Boolean) = _filters.update { it.copy(onlyToday = value) }
+    fun setOnlyToday(value: Boolean) = _filters.update { it.copy(smart = if (value) SmartList.TODAY else SmartList.ALL) }
+    fun setSmart(value: SmartList) = _filters.update { it.copy(smart = if (it.smart == value) SmartList.ALL else value) }
+    fun setTag(id: Long?) = _filters.update { it.copy(tagId = if (it.tagId == id) null else id) }
+
+    val tags: StateFlow<List<ir.roozaneh.app.data.local.TagEntity>> = container.database.tagDao().observe()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
     fun clearFilters() { _filters.value = TaskFilters() }
     fun setArchivedMode(value: Boolean) {
         _archived.value = value

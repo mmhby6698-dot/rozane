@@ -65,6 +65,7 @@ fun TasksScreen(
     val vm = containerViewModel(container) { TasksViewModel(it) }
     val tasks by vm.visible.collectAsStateWithLifecycle()
     val projects by vm.projects.collectAsStateWithLifecycle()
+    val tags by vm.tags.collectAsStateWithLifecycle()
     val filters by vm.filters.collectAsStateWithLifecycle()
     val selection by vm.selection.collectAsStateWithLifecycle()
     val archived by vm.archived.collectAsStateWithLifecycle()
@@ -140,11 +141,20 @@ fun TasksScreen(
                 )
             }
             if (!archived) {
-                item {
+                items(
+                    listOf(
+                        ir.roozaneh.app.ui.vm.SmartList.TODAY to t(persian, "امروز", "Today"),
+                        ir.roozaneh.app.ui.vm.SmartList.OVERDUE to t(persian, "عقب‌افتاده", "Overdue"),
+                        ir.roozaneh.app.ui.vm.SmartList.NEXT7 to t(persian, "۷ روز آینده", "Next 7 days"),
+                        ir.roozaneh.app.ui.vm.SmartList.NO_DATE to t(persian, "بدون تاریخ", "No date"),
+                        ir.roozaneh.app.ui.vm.SmartList.URGENT to t(persian, "فوری", "Urgent")
+                    ),
+                    key = { "smart-${it.first}" }
+                ) { (list, label) ->
                     FilterChip(
-                        selected = filters.onlyToday,
-                        onClick = { vm.setOnlyToday(!filters.onlyToday) },
-                        label = { Text(t(persian, "امروز", "Today")) }
+                        selected = filters.smart == list,
+                        onClick = { vm.setSmart(list) },
+                        label = { Text(label) }
                     )
                 }
                 item {
@@ -168,6 +178,13 @@ fun TasksScreen(
                         label = { Text(p.name) }
                     )
                 }
+                items(tags, key = { "tag-${it.id}" }) { tag ->
+                    FilterChip(
+                        selected = filters.tagId == tag.id,
+                        onClick = { vm.setTag(tag.id) },
+                        label = { Text("#" + tag.name) }
+                    )
+                }
                 items(listOf(3, 2, 1), key = { "prio-$it" }) { p ->
                     FilterChip(
                         selected = filters.priority == p,
@@ -179,7 +196,7 @@ fun TasksScreen(
         }
 
         val hasActiveFilters = filters.projectId != null ||
-            !filters.showCompleted || filters.priority != null || filters.onlyToday
+            !filters.showCompleted || filters.priority != null || filters.smart != ir.roozaneh.app.ui.vm.SmartList.ALL || filters.tagId != null
         Row(
             modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 8.dp),
             verticalAlignment = Alignment.CenterVertically

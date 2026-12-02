@@ -14,21 +14,34 @@ android {
         applicationId = "ir.roozaneh.app"
         minSdk = 29
         targetSdk = 35
-        versionCode = 1
-        versionName = "1.0.0"
+        versionCode = 2
+        versionName = "2.0.0"
         vectorDrawables.useSupportLibrary = true
         ksp {
             arg("room.schemaLocation", "$projectDir/schemas")
         }
     }
 
+    // Release signing is read from local.properties or environment variables and is
+    // never committed. Keys: ROOZANEH_STORE_FILE, ROOZANEH_STORE_PASSWORD,
+    // ROOZANEH_KEY_ALIAS, ROOZANEH_KEY_PASSWORD. Without them the release build falls
+    // back to the debug key so CI and local builds still work.
+    val localProps = java.util.Properties().apply {
+        val f = rootProject.file("local.properties")
+        if (f.exists()) f.inputStream().use { load(it) }
+    }
+    fun secret(name: String): String? =
+        (localProps.getProperty(name) ?: System.getenv(name))?.takeIf { it.isNotBlank() }
+    val releaseStore = secret("ROOZANEH_STORE_FILE")
+
     signingConfigs {
-        create("release") {
-            // Debug-style local keystore so that a installable, self-signed release APK can be produced.
-            storeFile = file("roozaneh-release.jks")
-            storePassword = "roozaneh"
-            keyAlias = "roozaneh"
-            keyPassword = "roozaneh"
+        if (releaseStore != null) {
+            create("release") {
+                storeFile = file(releaseStore)
+                storePassword = secret("ROOZANEH_STORE_PASSWORD")
+                keyAlias = secret("ROOZANEH_KEY_ALIAS")
+                keyPassword = secret("ROOZANEH_KEY_PASSWORD")
+            }
         }
     }
 
@@ -37,7 +50,8 @@ android {
             isMinifyEnabled = false
             isShrinkResources = false
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
-            signingConfig = signingConfigs.getByName("release")
+            signingConfig = if (releaseStore != null) signingConfigs.getByName("release")
+            else signingConfigs.getByName("debug")
         }
     }
 

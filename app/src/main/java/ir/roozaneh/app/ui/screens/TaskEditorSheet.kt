@@ -24,6 +24,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.unit.dp
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Delete
@@ -132,8 +133,14 @@ fun TaskEditorSheet(
                 label = { Text(t(persian, "عنوان", "Title")) },
                 modifier = Modifier.fillMaxWidth(),
                 singleLine = true,
-                shape = RoundedCornerShape(14.dp)
+                shape = RoundedCornerShape(14.dp),
+                supportingText = if (taskId == 0L && state.title.isEmpty()) {
+                    { Text(t(persian, "مثال: جلسه فردا ساعت ۵ عصر #کار !فوری", "e.g. meeting tomorrow 5pm #work !3")) }
+                } else null
             )
+            if (taskId == 0L) {
+                SmartParsePreview(state.title, persian, settings.calendarJalali, onApply = vm::applySmartParse)
+            }
             OutlinedTextField(
                 value = state.notes,
                 onValueChange = vm::setNotes,
@@ -193,6 +200,14 @@ fun TaskEditorSheet(
                     )
                 }
             }
+
+            TagPicker(
+                tags = state.allTags,
+                selected = state.tagIds,
+                persian = persian,
+                onToggle = vm::toggleTag,
+                onCreate = vm::createTag
+            )
 
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.Outlined.NotificationsActive, contentDescription = null)
@@ -473,81 +488,81 @@ fun TaskDateDialog(
     persian: Boolean,
     onDismiss: () -> Unit,
     onPick: (Long?) -> Unit
-) {
-    val today = LocalDate.now().toEpochDay()
-    val base = currentDay ?: today
-    val baseDate = LocalDate.ofEpochDay(base)
-    val j = Jalali.toJalali(baseDate.year, baseDate.monthValue, baseDate.dayOfMonth)
+) = ir.roozaneh.app.ui.components.CalendarDatePickerDialog(currentDay, jalali, persian, onDismiss, onPick)
 
-    var year by remember { mutableStateOf((if (jalali) j[0] else baseDate.year).toString()) }
-    var month by remember { mutableStateOf((if (jalali) j[1] else baseDate.monthValue).toString()) }
-    var day by remember { mutableStateOf((if (jalali) j[2] else baseDate.dayOfMonth).toString()) }
-    var error by remember { mutableStateOf<String?>(null) }
 
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(t(persian, "انتخاب تاریخ", "Pick a date")) },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text(
-                    text = t(
-                        persian,
-                        if (jalali) "تاریخ شمسی" else "تاریخ میلادی",
-                        if (jalali) "Jalali date" else "Gregorian date"
-                    ),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(
-                        value = year, onValueChange = { year = it.filter(Char::isDigit) },
-                        label = { Text(t(persian, "سال", "Year")) },
-                        modifier = Modifier.weight(1.2f),
-                        singleLine = true
-                    )
-                    OutlinedTextField(
-                        value = month, onValueChange = { month = it.filter(Char::isDigit) },
-                        label = { Text(t(persian, "ماه", "Month")) },
-                        modifier = Modifier.weight(1f),
-                        singleLine = true
-                    )
-                    OutlinedTextField(
-                        value = day, onValueChange = { day = it.filter(Char::isDigit) },
-                        label = { Text(t(persian, "روز", "Day")) },
-                        modifier = Modifier.weight(1f),
-                        singleLine = true
-                    )
-                }
-                if (error != null) {
-                    Text(error!!, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
-                }
-            }
-        },
-        confirmButton = {
-            TextButton(onClick = {
-                val y = year.toIntOrNull()
-                val m = month.toIntOrNull()
-                val d = day.toIntOrNull()
-                if (y == null || m == null || d == null) {
-                    error = t(persian, "تاریخ نامعتبر است", "Invalid date")
-                    return@TextButton
-                }
-                val epoch = try {
-                    if (jalali) {
-                        val g = Jalali.toGregorian(y, m, d)
-                        LocalDate.of(g[0], g[1], g[2]).toEpochDay()
-                    } else {
-                        LocalDate.of(y, m, d).toEpochDay()
-                    }
-                } catch (_: Exception) {
-                    error = t(persian, "تاریخ نامعتبر است", "Invalid date")
-                    return@TextButton
-                }
-                onPick(epoch)
-            }) { Text(t(persian, "تأیید", "OK")) }
-        },
-        dismissButton = {
-            TextButton(onClick = { onPick(null) }) { Text(t(persian, "حذف تاریخ", "Clear date")) }
+@Composable
+private fun SmartParsePreview(title: String, persian: Boolean, jalali: Boolean, onApply: () -> Unit) {
+    val parsed = remember(title) { ir.roozaneh.app.core.parse.QuickParser.parse(title, LocalDate.now().toEpochDay()) }
+    if (!parsed.hasAnything) return
+    val parts = buildList {
+        parsed.dueDate?.let { add(if (kotlin.math.abs(it - LocalDate.now().toEpochDay()) <= 1) DateFormatting.relativeDay(it, persian) else DateFormatting.weekday(it, persian) + " " + DateFormatting.full(it, persian, jalali)) }
+        parsed.dueMinutes?.let { add(DateFormatting.time(it, persian)) }
+        parsed.priority?.let { add(priorityLabel(it, persian)) }
+        parsed.recurrence?.let {
+            add(when (it) { 1 -> t(persian, "هر روز", "daily"); 2 -> t(persian, "هر هفته", "weekly"); 3 -> t(persian, "هر ماه", "monthly"); else -> t(persian, "هر سال", "yearly") })
         }
-    )
+        parsed.project?.let { add("@$it") }
+        parsed.tags.forEach { add("#$it") }
+    }
+    androidx.compose.material3.Surface(
+        shape = RoundedCornerShape(12.dp),
+        color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.6f)
+    ) {
+        Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(Icons.Outlined.AutoAwesome, null, modifier = Modifier.size(16.dp), tint = MaterialTheme.colorScheme.primary)
+            Spacer(Modifier.width(8.dp))
+            Text(parts.joinToString(" · "), style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
+            TextButton(onClick = onApply) { Text(t(persian, "اعمال", "Apply")) }
+        }
+    }
+}
+
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+private fun TagPicker(
+    tags: List<ir.roozaneh.app.data.local.TagEntity>,
+    selected: Set<Long>,
+    persian: Boolean,
+    onToggle: (Long) -> Unit,
+    onCreate: (String) -> Unit
+) {
+    var adding by remember { mutableStateOf(false) }
+    var draft by remember { mutableStateOf("") }
+    SectionTitle(t(persian, "برچسب‌ها", "Tags"))
+    androidx.compose.foundation.layout.FlowRow(
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp)
+    ) {
+        tags.forEach { tag ->
+            FilterChip(
+                selected = tag.id in selected,
+                onClick = { onToggle(tag.id) },
+                label = { Text("#" + tag.name) },
+                leadingIcon = {
+                    Box(Modifier.size(8.dp).clip(CircleShape).background(androidx.compose.ui.graphics.Color(tag.color)))
+                }
+            )
+        }
+        androidx.compose.material3.AssistChip(
+            onClick = { adding = !adding },
+            label = { Text(t(persian, "+ برچسب جدید", "+ New tag")) }
+        )
+    }
+    if (adding) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            OutlinedTextField(
+                value = draft,
+                onValueChange = { draft = it },
+                singleLine = true,
+                modifier = Modifier.weight(1f),
+                placeholder = { Text(t(persian, "نام برچسب", "Tag name")) },
+                shape = RoundedCornerShape(12.dp)
+            )
+            TextButton(
+                onClick = { onCreate(draft); draft = ""; adding = false },
+                enabled = draft.isNotBlank()
+            ) { Text(t(persian, "افزودن", "Add")) }
+        }
+    }
 }

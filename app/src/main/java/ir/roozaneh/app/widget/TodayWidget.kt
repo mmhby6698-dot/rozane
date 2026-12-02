@@ -148,7 +148,7 @@ class ToggleTaskAction : ActionCallback {
         val id = parameters[TaskIdKey] ?: return
         val app = context.applicationContext as RoozanehApp
         val task: TaskEntity = app.container.database.taskDao().getPlain(id) ?: return
-        app.container.tasks.setDone(task, task.status == 0)
+        app.container.tasks.setDoneById(task.id, task.status == 0)
         TodayWidget().updateAll(context)
     }
 }

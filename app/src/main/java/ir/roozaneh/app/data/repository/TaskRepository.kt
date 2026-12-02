@@ -114,13 +114,24 @@ class TaskRepository(
         arm(task.copy(remindAt = at))
     }
 
-    suspend fun setDone(task: TaskEntity, done: Boolean) = setDoneById(task.id, done)
+    /** UI entry point: completing posts an Undo snackbar (which also removes a spawned next occurrence). */
+    suspend fun setDone(task: TaskEntity, done: Boolean) {
+        val next = setDoneById(task.id, done)
+        if (done) {
+            ir.roozaneh.app.core.UndoBus.post(
+                ir.roozaneh.app.core.UndoEvent("«${task.title}» انجام شد", "“${task.title}” completed") {
+                    setDoneById(task.id, false)
+                    next?.let { deleteMany(listOf(it), undoable = false) }
+                }
+            )
+        }
+    }
 
     /** Completes / re-opens a task using its *current* row (never a stale UI copy). */
-    suspend fun setDoneById(taskId: Long, done: Boolean) {
+    suspend fun setDoneById(taskId: Long, done: Boolean): Long? {
         val now = System.currentTimeMillis()
-        val task = taskDao.getPlain(taskId) ?: return
-        if ((task.status == 1) == done) return
+        val task = taskDao.getPlain(taskId) ?: return null
+        if ((task.status == 1) == done) return null
         var next: TaskEntity? = null
         db.withTransaction {
             taskDao.update(
@@ -171,6 +182,7 @@ class TaskRepository(
             log(it, ir.roozaneh.app.data.local.TaskEventType.CREATED)
         }
         WidgetUpdater.requestUpdate(context)
+        return next?.id
     }
 
     /** Snoozes a reminder to [atMillis] without changing the task's configuration. */
@@ -184,8 +196,18 @@ class TaskRepository(
     suspend fun delete(id: Long) = deleteMany(listOf(id))
 
     /** Deletes tasks and all their descendants, cancelling every descendant alarm too. */
-    suspend fun deleteMany(ids: List<Long>) {
+    suspend fun deleteMany(ids: List<Long>, undoable: Boolean = true) {
         val all = ids.flatMap { taskDao.treeIds(it) }.distinct()
+        if (undoable && all.isNotEmpty()) {
+            val snapshot = snapshot(all)
+            val n = ids.size
+            ir.roozaneh.app.core.UndoBus.post(
+                ir.roozaneh.app.core.UndoEvent(
+                    if (n == 1) "کار حذف شد" else "${ir.roozaneh.app.core.PersianText.number(n, true)} کار حذف شد",
+                    if (n == 1) "Task deleted" else "$n tasks deleted"
+                ) { restore(snapshot) }
+            )
+        }
         all.forEach { scheduler.cancel(it) }
         taskDao.getPlainMany(ids).forEach { log(it, ir.roozaneh.app.data.local.TaskEventType.DELETED) }
         taskDao.deleteMany(ids)
@@ -193,7 +215,52 @@ class TaskRepository(
     }
 
     suspend fun completeMany(ids: List<Long>, done: Boolean) {
-        ids.forEach { setDoneById(it, done) }
+        val spawned = ids.mapNotNull { id -> setDoneById(id, done)?.let { id to it } }
+        if (done && ids.isNotEmpty()) {
+            ir.roozaneh.app.core.UndoBus.post(
+                ir.roozaneh.app.core.UndoEvent(
+                    "${ir.roozaneh.app.core.PersianText.number(ids.size, true)} کار انجام شد",
+                    "${ids.size} tasks completed"
+                ) {
+                    ids.forEach { setDoneById(it, false) }
+                    deleteMany(spawned.map { it.second }, undoable = false)
+                }
+            )
+        }
+    }
+
+    /** Everything needed to bring deleted tasks back exactly (ids, tree, checklists, tags). */
+    class Snapshot(
+        val tasks: List<TaskEntity>,
+        val checklist: List<ChecklistItemEntity>,
+        val links: List<TaskTagCrossRef>
+    )
+
+    suspend fun snapshot(treeIds: List<Long>): Snapshot {
+        val tasks = taskDao.getPlainMany(treeIds).sortedBy { treeIds.indexOf(it.id) }
+        return Snapshot(
+            tasks,
+            treeIds.flatMap { checklistDao.itemsOf(it) },
+            treeIds.flatMap { tagDao.linksOf(it) }
+        )
+    }
+
+    suspend fun restore(snapshot: Snapshot) {
+        db.withTransaction {
+            // parents first so parentId foreign keys are satisfied
+            val pending = snapshot.tasks.toMutableList()
+            val inserted = HashSet<Long>()
+            while (pending.isNotEmpty()) {
+                val ready = pending.filter { it.parentId == null || it.parentId in inserted || pending.none { p -> p.id == it.parentId } }
+                if (ready.isEmpty()) break
+                ready.forEach { taskDao.upsert(it); inserted += it.id }
+                pending.removeAll(ready)
+            }
+            if (snapshot.checklist.isNotEmpty()) checklistDao.insertAll(snapshot.checklist)
+            if (snapshot.links.isNotEmpty()) tagDao.link(snapshot.links)
+        }
+        snapshot.tasks.forEach { rearmFromConfig(it) }
+        WidgetUpdater.requestUpdate(context)
     }
 
     suspend fun archiveMany(ids: List<Long>, archived: Boolean) {

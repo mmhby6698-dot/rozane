@@ -137,4 +137,36 @@ class TaskRepositoryTest {
         assertNull(db.taskDao().getPlain(old)!!.remindAt)
         assertEquals(1, scheduled())
     }
+
+    @Test
+    fun deleteThenRestoreBringsBackTreeChecklistTagsAndAlarm() = runBlocking {
+        val tag = repo.createTag("work", 0xFF000000)
+        val parent = repo.save(
+            TaskEntity(title = "parent", dueDate = tomorrow, dueMinutes = 9 * 60, reminderOffset = 0),
+            checklist = listOf(ChecklistItemEntity(taskId = 0, text = "c")),
+            tagIds = listOf(tag)
+        )
+        val child = repo.save(TaskEntity(title = "child", parentId = parent))
+        val snap = repo.snapshot(db.taskDao().treeIds(parent))
+        repo.deleteMany(listOf(parent), undoable = false)
+        assertNull(db.taskDao().getPlain(child))
+        assertEquals(0, scheduled())
+        repo.restore(snap)
+        assertNotNull(db.taskDao().getPlain(parent))
+        assertEquals(parent, db.taskDao().getPlain(child)!!.parentId)
+        assertEquals(1, repo.checklistItems(parent).size)
+        assertEquals(listOf(tag), repo.tagIdsOf(parent))
+        assertEquals(1, scheduled())
+    }
+
+    @Test
+    fun undoCompletionOfRecurringRemovesNextOccurrence() = runBlocking {
+        val id = repo.save(TaskEntity(title = "daily", dueDate = LocalDate.now().toEpochDay(), recurrence = 1))
+        val next = repo.setDoneById(id, true)
+        assertNotNull(next)
+        repo.setDoneById(id, false)
+        repo.deleteMany(listOf(next!!), undoable = false)
+        assertEquals(0, db.taskDao().getPlain(id)!!.status)
+        assertNull(db.taskDao().getPlain(next))
+    }
 }

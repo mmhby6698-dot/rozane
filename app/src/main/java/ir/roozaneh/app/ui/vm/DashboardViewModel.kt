@@ -291,10 +291,51 @@ class TaskEditorViewModel(
         }
     }
 
-    fun save() {
+    /**
+     * Natural-language quick add: pull date/time/priority/#tags/@project/recurrence out of the
+     * title. Only fills fields the user has not set explicitly.
+     */
+    fun applySmartParse() {
+        viewModelScope.launch { applySmartParseNow() }
+    }
+
+    private suspend fun applySmartParseNow() {
         val s = _state.value
-        if (s.title.isBlank()) return
+        val parsed = ir.roozaneh.app.core.parse.QuickParser.parse(s.title, java.time.LocalDate.now().toEpochDay())
+        if (!parsed.hasAnything) return
+        val tagIds = s.tagIds.toMutableSet()
+        var allTags = s.allTags
+        parsed.tags.forEach { name ->
+            val existing = allTags.firstOrNull { it.name.equals(name, ignoreCase = true) }
+            tagIds += existing?.id ?: container.tasks.createTag(name, 0xFF8B7CF6)
+        }
+        if (parsed.tags.isNotEmpty()) allTags = container.tasks.tags()
+        val project = parsed.project?.let { name ->
+            s.projects.firstOrNull { it.name.equals(name, true) } ?: s.projects.firstOrNull { it.name.contains(name, true) }
+        }
+        _state.update {
+            val due = it.dueDate ?: parsed.dueDate
+            val minutes = it.dueMinutes ?: parsed.dueMinutes
+            it.copy(
+                title = parsed.title,
+                dueDate = due,
+                dueMinutes = if (due == null) null else minutes,
+                reminderOffset = it.reminderOffset ?: if (due != null && parsed.dueMinutes != null && it.dueMinutes == null) defaultOffset else null,
+                priority = parsed.priority ?: it.priority,
+                recurrence = if (it.recurrence == 0) parsed.recurrence ?: 0 else it.recurrence,
+                projectId = it.projectId ?: project?.id,
+                tagIds = tagIds,
+                allTags = allTags,
+                valid = parsed.title.isNotBlank()
+            )
+        }
+    }
+
+    fun save() {
+        if (_state.value.title.isBlank()) return
         viewModelScope.launch {
+            if (_state.value.id == 0L) applySmartParseNow()
+            val s = _state.value
             val base = original ?: TaskEntity(title = s.title.trim())
             container.tasks.save(
                 base.copy(

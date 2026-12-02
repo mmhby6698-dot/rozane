@@ -37,6 +37,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import kotlinx.coroutines.launch
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -129,6 +130,29 @@ fun AppRoot(container: AppContainer, settings: AppSettings, persian: Boolean) {
         }
     }
 
+    val quickAdd by ir.roozaneh.app.MainActivity.quickAddRequest.collectAsState()
+    LaunchedEffect(quickAdd) {
+        if (quickAdd) {
+            editor = EditorTarget()
+            ir.roozaneh.app.MainActivity.quickAddRequest.value = false
+        }
+    }
+    val snackbar = remember { androidx.compose.material3.SnackbarHostState() }
+    val undoScope = androidx.compose.runtime.rememberCoroutineScope()
+    LaunchedEffect(persian) {
+        ir.roozaneh.app.core.UndoBus.events.collect { ev ->
+            undoScope.launch {
+                snackbar.currentSnackbarData?.dismiss()
+                val result = snackbar.showSnackbar(
+                    message = if (persian) ev.fa else ev.en,
+                    actionLabel = if (persian) "بازگردانی" else "Undo",
+                    duration = androidx.compose.material3.SnackbarDuration.Short
+                )
+                if (result == androidx.compose.material3.SnackbarResult.ActionPerformed) ev.undo()
+            }
+        }
+    }
+
     fun go(target: String) {
         navController.navigate(target) {
             launchSingleTop = true
@@ -139,6 +163,7 @@ fun AppRoot(container: AppContainer, settings: AppSettings, persian: Boolean) {
 
     Surface(color = MaterialTheme.colorScheme.background) {
         Scaffold(
+            snackbarHost = { androidx.compose.material3.SnackbarHost(snackbar) },
             containerColor = Color.Transparent,
             topBar = {
                 CenterAlignedTopAppBar(

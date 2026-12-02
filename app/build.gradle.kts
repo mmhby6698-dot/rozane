@@ -1,3 +1,5 @@
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
@@ -5,6 +7,14 @@ plugins {
     id("org.jetbrains.kotlin.plugin.serialization")
     id("com.google.devtools.ksp")
 }
+
+val localProps = Properties().apply {
+    val f = rootProject.file("local.properties")
+    if (f.exists()) f.inputStream().use { load(it) }
+}
+fun secret(name: String): String? =
+    (localProps.getProperty(name) ?: System.getenv(name))?.takeIf { it.isNotBlank() }
+val releaseStore = secret("ROOZANEH_STORE_FILE")
 
 android {
     namespace = "ir.roozaneh.app"
@@ -26,13 +36,6 @@ android {
     // never committed. Keys: ROOZANEH_STORE_FILE, ROOZANEH_STORE_PASSWORD,
     // ROOZANEH_KEY_ALIAS, ROOZANEH_KEY_PASSWORD. Without them the release build falls
     // back to the debug key so CI and local builds still work.
-    val localProps = java.util.Properties().apply {
-        val f = rootProject.file("local.properties")
-        if (f.exists()) f.inputStream().use { load(it) }
-    }
-    fun secret(name: String): String? =
-        (localProps.getProperty(name) ?: System.getenv(name))?.takeIf { it.isNotBlank() }
-    val releaseStore = secret("ROOZANEH_STORE_FILE")
 
     signingConfigs {
         if (releaseStore != null) {
@@ -67,6 +70,17 @@ android {
     buildFeatures {
         compose = true
         buildConfig = true
+    }
+
+    testOptions {
+        unitTests.isIncludeAndroidResources = true
+        unitTests.isReturnDefaultValues = true
+    }
+
+    sourceSets {
+        // Room schemas are needed by MigrationTestHelper in Robolectric unit tests, which read
+        // the debug variant's assets (a few KB; release APKs are unaffected).
+        getByName("debug").assets.srcDir("$projectDir/schemas")
     }
 
     packaging {
@@ -109,6 +123,10 @@ dependencies {
 
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.9.0")
+    testImplementation("org.robolectric:robolectric:4.14.1")
+    testImplementation("androidx.test:core-ktx:1.6.1")
+    testImplementation("androidx.test.ext:junit:1.2.1")
+    testImplementation("androidx.room:room-testing:2.6.1")
     androidTestImplementation("androidx.test.ext:junit:1.2.1")
     androidTestImplementation("androidx.compose.ui:ui-test-junit4")
 }

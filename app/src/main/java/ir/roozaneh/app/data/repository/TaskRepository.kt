@@ -25,6 +25,17 @@ class TaskRepository(
     private val taskDao = db.taskDao()
     private val checklistDao = db.checklistDao()
     private val tagDao = db.tagDao()
+    private val statsDao = db.statsDao()
+
+    private suspend fun log(task: TaskEntity, type: Int) {
+        runCatching {
+            statsDao.insertEvent(
+                ir.roozaneh.app.data.local.TaskEventEntity(
+                    taskId = task.id, type = type, projectId = task.projectId, dueDate = task.dueDate
+                )
+            )
+        }
+    }
 
     fun observeAll(): Flow<List<TaskWithTags>> = taskDao.observeAll()
     fun observeArchived(): Flow<List<TaskWithTags>> = taskDao.observeArchived()
@@ -59,6 +70,7 @@ class TaskRepository(
             updatedAt = now
         )
         val isNew = prepared.id == 0L
+        val before = if (isNew) null else taskDao.getPlain(prepared.id)
         val id = db.withTransaction {
             val newId = if (isNew) taskDao.upsert(prepared) else {
                 taskDao.upsert(prepared)
@@ -76,6 +88,10 @@ class TaskRepository(
             newId
         }
         arm(prepared.copy(id = id))
+        if (isNew) log(prepared.copy(id = id), ir.roozaneh.app.data.local.TaskEventType.CREATED)
+        else if (before != null && before.dueDate != prepared.dueDate) {
+            log(prepared, ir.roozaneh.app.data.local.TaskEventType.RESCHEDULED)
+        }
         WidgetUpdater.requestUpdate(context)
         return id
     }
@@ -149,7 +165,11 @@ class TaskRepository(
             }
         }
         if (done) scheduler.cancel(task.id) else rearmFromConfig(task.copy(status = 0, completedAt = null))
-        next?.let { arm(it) }
+        log(task, if (done) ir.roozaneh.app.data.local.TaskEventType.COMPLETED else ir.roozaneh.app.data.local.TaskEventType.REOPENED)
+        next?.let {
+            arm(it)
+            log(it, ir.roozaneh.app.data.local.TaskEventType.CREATED)
+        }
         WidgetUpdater.requestUpdate(context)
     }
 
@@ -167,6 +187,7 @@ class TaskRepository(
     suspend fun deleteMany(ids: List<Long>) {
         val all = ids.flatMap { taskDao.treeIds(it) }.distinct()
         all.forEach { scheduler.cancel(it) }
+        taskDao.getPlainMany(ids).forEach { log(it, ir.roozaneh.app.data.local.TaskEventType.DELETED) }
         taskDao.deleteMany(ids)
         WidgetUpdater.requestUpdate(context)
     }
@@ -260,6 +281,14 @@ class TaskRepository(
     suspend fun importTask(task: TaskEntity): Long = db.withTransaction {
         val id = taskDao.upsert(task.copy(id = 0))
         id
+    }
+
+    suspend fun logFocus(taskId: Long?, startedAt: Long, seconds: Int, completed: Boolean) {
+        statsDao.insertFocus(
+            ir.roozaneh.app.data.local.FocusSessionEntity(
+                taskId = taskId, startedAt = startedAt, durationSeconds = seconds, completed = completed
+            )
+        )
     }
 }
 

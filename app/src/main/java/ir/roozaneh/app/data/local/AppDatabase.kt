@@ -20,9 +20,11 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         AiProviderEntity::class,
         AiModelEntity::class,
         AiLogEntity::class,
-        BackupImportEntity::class
+        BackupImportEntity::class,
+        TaskEventEntity::class,
+        FocusSessionEntity::class
     ],
-    version = 2,
+    version = 3,
     exportSchema = true
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -34,6 +36,7 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun templateDao(): TemplateDao
     abstract fun aiDao(): AiDao
     abstract fun backupImportDao(): BackupImportDao
+    abstract fun statsDao(): StatsDao
 
     companion object {
         @Volatile
@@ -78,7 +81,37 @@ object Migrations {
         }
     }
 
-    const val LATEST = 2
+    /**
+     * v3: task_events (history for reports) and focus_sessions (Pomodoro).
+     * Existing tasks are back-filled with CREATED / COMPLETED events so reports
+     * have history from day one.
+     */
+    val MIGRATION_2_3 = object : Migration(2, 3) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL(
+                "CREATE TABLE IF NOT EXISTS task_events (id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                    "taskId INTEGER NOT NULL, type INTEGER NOT NULL, at INTEGER NOT NULL, projectId INTEGER, dueDate INTEGER)"
+            )
+            db.execSQL("CREATE INDEX IF NOT EXISTS index_task_events_taskId ON task_events (taskId)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS index_task_events_at ON task_events (at)")
+            db.execSQL(
+                "CREATE TABLE IF NOT EXISTS focus_sessions (id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                    "taskId INTEGER, startedAt INTEGER NOT NULL, durationSeconds INTEGER NOT NULL, completed INTEGER NOT NULL)"
+            )
+            db.execSQL("CREATE INDEX IF NOT EXISTS index_focus_sessions_taskId ON focus_sessions (taskId)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS index_focus_sessions_startedAt ON focus_sessions (startedAt)")
+            db.execSQL(
+                "INSERT INTO task_events (taskId, type, at, projectId, dueDate) " +
+                    "SELECT id, 0, createdAt, projectId, dueDate FROM tasks"
+            )
+            db.execSQL(
+                "INSERT INTO task_events (taskId, type, at, projectId, dueDate) " +
+                    "SELECT id, 1, completedAt, projectId, dueDate FROM tasks WHERE status = 1 AND completedAt IS NOT NULL"
+            )
+        }
+    }
 
-    val ALL: Array<Migration> = arrayOf(MIGRATION_1_2)
+    const val LATEST = 3
+
+    val ALL: Array<Migration> = arrayOf(MIGRATION_1_2, MIGRATION_2_3)
 }

@@ -268,3 +268,37 @@ data class BackupImportEntity(
     @PrimaryKey val fingerprint: String,
     val importedAt: Long = System.currentTimeMillis()
 )
+
+/**
+ * Append-only history of task changes, used by reports (trends, burndown, on-time
+ * rate). Not a foreign key: history survives task deletion.
+ */
+@Entity(tableName = "task_events", indices = [Index("taskId"), Index("at")])
+data class TaskEventEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val taskId: Long,
+    /** see [TaskEventType] */
+    val type: Int,
+    val at: Long = System.currentTimeMillis(),
+    val projectId: Long? = null,
+    val dueDate: Long? = null
+)
+
+object TaskEventType {
+    const val CREATED = 0
+    const val COMPLETED = 1
+    const val REOPENED = 2
+    const val RESCHEDULED = 3
+    const val DELETED = 4
+}
+
+/** A Pomodoro / focus session, optionally linked to a task. */
+@Entity(tableName = "focus_sessions", indices = [Index("taskId"), Index("startedAt")])
+data class FocusSessionEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val taskId: Long? = null,
+    val startedAt: Long,
+    val durationSeconds: Int,
+    /** true = finished the full planned focus block */
+    val completed: Boolean = true
+)

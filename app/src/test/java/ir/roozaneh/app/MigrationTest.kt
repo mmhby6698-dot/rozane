@@ -49,5 +49,7 @@ class MigrationTest {
             c.moveToNext(); assertTrue(c.isNull(1)); assertTrue(c.isNull(2))
         }
         db.query("SELECT COUNT(*) FROM backup_imports").use { c -> c.moveToNext(); assertEquals(0, c.getInt(0)) }
+        // v3 back-fills one CREATED event per existing task.
+        db.query("SELECT COUNT(*) FROM task_events WHERE type = 0").use { c -> c.moveToNext(); assertEquals(3, c.getInt(0)) }
     }
 }

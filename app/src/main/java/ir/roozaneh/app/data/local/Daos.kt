@@ -317,3 +317,33 @@ interface AiDao {
     )
     fun observeUsage(): Flow<List<AiUsageRow>>
 }
+
+@Dao
+interface StatsDao {
+    @Insert
+    suspend fun insertEvent(event: TaskEventEntity): Long
+
+    @Query("SELECT * FROM task_events WHERE at BETWEEN :from AND :to ORDER BY at ASC")
+    fun observeEvents(from: Long, to: Long): Flow<List<TaskEventEntity>>
+
+    @Query("SELECT * FROM task_events ORDER BY at ASC")
+    suspend fun allEvents(): List<TaskEventEntity>
+
+    @Insert
+    suspend fun insertFocus(session: FocusSessionEntity): Long
+
+    @Query("SELECT * FROM focus_sessions ORDER BY startedAt ASC")
+    fun observeFocus(): Flow<List<FocusSessionEntity>>
+
+    @Query("SELECT * FROM focus_sessions ORDER BY startedAt ASC")
+    suspend fun allFocus(): List<FocusSessionEntity>
+
+    @Query("SELECT * FROM tasks WHERE parentId IS NULL")
+    fun observeAllTopLevel(): Flow<List<TaskEntity>>
+
+    @Query("SELECT * FROM task_tags")
+    fun observeTaskTags(): Flow<List<TaskTagCrossRef>>
+
+    @Query("SELECT * FROM habit_logs")
+    fun observeAllHabitLogs(): Flow<List<HabitLogEntity>>
+}

@@ -88,6 +88,9 @@ android {
     }
 }
 
+// Schemas are produced by KSP; make sure they exist before assets are merged for tests.
+tasks.matching { it.name == "mergeDebugAssets" }.configureEach { dependsOn("kspDebugKotlin") }
+
 dependencies {
     val composeBom = platform("androidx.compose:compose-bom:2024.10.01")
     implementation(composeBom)

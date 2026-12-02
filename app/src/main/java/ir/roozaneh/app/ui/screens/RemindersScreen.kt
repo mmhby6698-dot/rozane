@@ -22,6 +22,7 @@ import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.outlined.NotificationsOff
 import androidx.compose.material.icons.outlined.PhoneAndroid
 import androidx.compose.material.icons.outlined.Timer
+import androidx.compose.material.icons.outlined.VolumeUp
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -132,6 +133,16 @@ fun RemindersScreen(container: AppContainer, settings: AppSettings, persian: Boo
         }
         item {
             HealthRow(
+                Icons.Outlined.VolumeUp, persian,
+                t(persian, "صدای آلارم (نه اعلان)", "Alarm volume (not notification)"),
+                t(persian, "روی سامسونگ معمولاً صدای اعلان صفر است؛ زنگ از صدای «هشدار/آلارم» پخش می‌شود. آن را بالا ببر و آلارم آزمایشی را دوباره بزن.",
+                    "On Samsung, notification volume is often muted. The ring uses Alarm volume — turn that up and run the test again."),
+                ok = health.alarmVolumeOn,
+                onFix = { ReminderSettingsIntents.launchFirst(context, listOf(ReminderSettingsIntents.soundSettings(context))) }
+            )
+        }
+        item {
+            HealthRow(
                 Icons.Outlined.Alarm, persian,
                 t(persian, "کانال آلارم روشن", "Alarm channel enabled"),
                 t(persian, "اگر کانال «آلارم کارها» خاموش یا بی‌صدا باشد، زنگ نمی‌زند.", "If the “Task alarms” channel is off or silent it won't ring."),
@@ -233,8 +244,8 @@ fun RemindersScreen(container: AppContainer, settings: AppSettings, persian: Boo
                         container.reminders.scheduleTest(
                             10_000,
                             t(persian, "آلارم آزمایشی", "Test alarm"),
-                            t(persian, "اگر این را می‌بینی و صدایش را می‌شنوی، آلارم‌ها درست کار می‌کنند.",
-                                "If you can see and hear this, alarms work.")
+                            t(persian, "باید مثل ساعت زنگ‌دار صدا بدهد (صدای آلارم را بالا بیاور، نه اعلان).",
+                                "It should ring like the Clock app (turn up Alarm volume, not notification).")
                         )
                         testScheduled = true
                     },
@@ -249,8 +260,8 @@ fun RemindersScreen(container: AppContainer, settings: AppSettings, persian: Boo
         if (testScheduled) {
             item {
                 Text(
-                    t(persian, "آلارم آزمایشی تا ۱۰ ثانیه دیگر زنگ می‌زند. می‌توانی صفحه را قفل کنی.",
-                        "The test alarm rings in 10 seconds. You can lock the screen."),
+                    t(persian, "آلارم آزمایشی تا ۱۰ ثانیه دیگر با صدای آلارم زنگ می‌زند تا وقتی انجام شد / چرت / بستن را بزنی. صفحه را می‌توانی قفل کنی. اگر فقط اعلان دیدی و صدا نبود، صدای «هشدار» گوشی را بالا ببر.",
+                        "The test alarm rings in 10 seconds on the Alarm volume stream until you tap Done, Snooze or Dismiss. You can lock the screen. If you only see a notification and hear nothing, turn up Alarm volume."),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.primary
                 )

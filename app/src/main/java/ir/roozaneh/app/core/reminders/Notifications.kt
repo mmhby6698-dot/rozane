@@ -25,7 +25,7 @@ import kotlinx.coroutines.launch
 object Notifier {
 
     /** Channel settings are immutable once created, so ringing alarms get a fresh id. */
-    const val CHANNEL_ALARM = "alarm_ringing_v2"
+    const val CHANNEL_ALARM = "alarm_ring_v3"
     const val CHANNEL_REMINDERS = "reminders_v2"
     const val CHANNEL_DIGEST = "digest"
     const val CHANNEL_FOCUS = "focus"
@@ -43,7 +43,10 @@ object Notifier {
 
     fun ensureChannels(context: Context) {
         val manager = context.getSystemService(NotificationManager::class.java)
-        runCatching { manager.deleteNotificationChannel(LEGACY_REMINDERS) }
+        // Channel sound/usage is immutable; delete older silent or notification-stream ids.
+        listOf(LEGACY_REMINDERS, "alarm_ringing_v2", "alarm_ringing", "alarm_ring_v2").forEach {
+            runCatching { manager.deleteNotificationChannel(it) }
+        }
 
         val alarm = NotificationChannel(
             CHANNEL_ALARM,
@@ -133,6 +136,25 @@ object Notifier {
         persian: Boolean,
         snoozeMinutes: Int
     ) {
+        post(context, notificationId(kind, id), buildReminder(context, kind, id, title, body, alarmStyle, persian, snoozeMinutes, playSoundInNotification = !alarmStyle))
+    }
+
+    /**
+     * @param playSoundInNotification when false (ringing style) the notification stays quiet:
+     * [AlarmRingService] plays on STREAM_ALARM instead, so Samsung users with muted
+     * notification volume still hear it. Channel still has USAGE_ALARM as a backup.
+     */
+    fun buildReminder(
+        context: Context,
+        kind: String,
+        id: Long,
+        title: String,
+        body: String,
+        alarmStyle: Boolean,
+        persian: Boolean,
+        snoozeMinutes: Int,
+        playSoundInNotification: Boolean = !alarmStyle
+    ): Notification {
         val code = notificationId(kind, id)
         val channel = if (alarmStyle) CHANNEL_ALARM else CHANNEL_REMINDERS
         val open = PendingIntent.getActivity(
@@ -155,7 +177,7 @@ object Notifier {
             .setCategory(if (alarmStyle) NotificationCompat.CATEGORY_ALARM else NotificationCompat.CATEGORY_REMINDER)
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
             .setContentIntent(open)
-            .setAutoCancel(true)
+            .setAutoCancel(!alarmStyle)
             .setDeleteIntent(actionIntent(context, ReminderActions.ACTION_DISMISS, kind, id, 0))
         if (kind != ReminderScheduler.KIND_TEST) {
             builder.addAction(0, doneLabel, actionIntent(context, ReminderActions.ACTION_DONE, kind, id, 0))
@@ -164,9 +186,11 @@ object Notifier {
         if (alarmStyle) {
             builder.addAction(0, dismissLabel, actionIntent(context, ReminderActions.ACTION_DISMISS, kind, id, 0))
             builder.setTimeoutAfter(RING_TIMEOUT_MS)
-            builder.setSound(alarmSound(), android.media.AudioManager.STREAM_ALARM)
             builder.setVibrate(VIBRATION)
             builder.setOngoing(true)
+            if (playSoundInNotification) {
+                builder.setSound(AlarmSound.playUri(context), android.media.AudioManager.STREAM_ALARM)
+            }
             if (canFullScreen(context)) {
                 val full = PendingIntent.getActivity(
                     context, code,
@@ -178,7 +202,11 @@ object Notifier {
         }
         val notification = builder.build()
         if (alarmStyle) notification.flags = notification.flags or Notification.FLAG_INSISTENT
-        post(context, code, notification)
+        return notification
+    }
+
+    fun cancel(context: Context, id: Int) {
+        NotificationManagerCompat.from(context).cancel(id)
     }
 
     fun cancel(context: Context, kind: String, id: Long) {
@@ -230,7 +258,8 @@ internal fun BroadcastReceiver.runAsync(block: suspend () -> Unit) {
 class ReminderReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         if (intent.action != ReminderScheduler.ACTION_FIRE) return
-        runAsync { ReminderActions.onFire(context.applicationContext, intent) }
+        // Start the foreground ringer immediately — do not wait on goAsync.
+        AlarmRingService.startFromAlarm(context.applicationContext, intent)
     }
 }
 

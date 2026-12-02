@@ -18,3 +18,7 @@
     kotlinx.serialization.KSerializer serializer(...);
 }
 # Glance widget receivers / workers are referenced by name from the manifest (kept by AAPT).
+
+# Alarm / reminder receivers and the ringing foreground service must survive R8.
+-keep class ir.roozaneh.app.core.reminders.** { *; }
+-keep class ir.roozaneh.app.core.focus.FocusService { *; }

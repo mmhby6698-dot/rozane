@@ -15,9 +15,22 @@ object ReminderActions {
     const val ACTION_DISMISS = "ir.roozaneh.app.action.REMINDER_DISMISS"
 
     suspend fun onFire(context: Context, intent: Intent) {
-        val app = context as? RoozanehApp ?: (context.applicationContext as? RoozanehApp) ?: return
+        val prepared = prepareFire(context, intent) ?: return
+        Notifier.showReminder(context, prepared.kind, prepared.id, prepared.title, prepared.body, prepared.alarm, prepared.persian, prepared.snooze)
+    }
+
+    data class PreparedFire(
+        val kind: String, val id: Long, val title: String, val body: String,
+        val alarm: Boolean, val persian: Boolean, val snooze: Int
+    )
+
+    /** Validates and consumes the alarm (clears remindAt, arms the next habit). False = don't ring. */
+    suspend fun shouldPresent(context: Context, intent: Intent): Boolean = prepareFire(context, intent) != null
+
+    private suspend fun prepareFire(context: Context, intent: Intent): PreparedFire? {
+        val app = context as? RoozanehApp ?: (context.applicationContext as? RoozanehApp) ?: return null
         val container = app.container
-        val kind = intent.getStringExtra(ReminderScheduler.EXTRA_KIND) ?: return
+        val kind = intent.getStringExtra(ReminderScheduler.EXTRA_KIND) ?: return null
         val id = intent.getLongExtra(ReminderScheduler.EXTRA_ID, -1)
         val title = intent.getStringExtra(ReminderScheduler.EXTRA_TITLE).orEmpty()
         val body = intent.getStringExtra(ReminderScheduler.EXTRA_BODY).orEmpty()
@@ -25,16 +38,16 @@ object ReminderActions {
         val settings = container.settings.settings.first()
         val persian = settings.language != "en"
         val alarm = settings.alarmStyle == "alarm"
+        val snooze = settings.snoozeMinutes
 
-        when (kind) {
+        return when (kind) {
             ReminderScheduler.KIND_TASK -> {
-                val task = container.database.taskDao().getPlain(id) ?: return
-                if (task.status != 0 || task.archived) return
-                val pending = task.remindAt ?: return
-                // A newer schedule exists for this task: this alarm is stale.
-                if (scheduledAt != 0L && abs(pending - scheduledAt) > 60_000) return
+                val task = container.database.taskDao().getPlain(id) ?: return null
+                if (task.status != 0 || task.archived) return null
+                val pending = task.remindAt ?: return null
+                if (scheduledAt != 0L && abs(pending - scheduledAt) > 60_000) return null
                 container.database.taskDao().setRemindAt(id, null)
-                if (!settings.notificationsEnabled) return
+                if (!settings.notificationsEnabled) return null
                 val text = buildString {
                     task.dueMinutes?.let { append(ir.roozaneh.app.core.DateFormatting.time(it, persian)) }
                     if (task.notes.isNotBlank()) {
@@ -42,46 +55,45 @@ object ReminderActions {
                         append(task.notes)
                     }
                 }
-                Notifier.showReminder(
-                    context, kind, id, task.title, text, alarm, persian, settings.snoozeMinutes
-                )
+                PreparedFire(kind, id, task.title, text, alarm, persian, snooze)
             }
             ReminderScheduler.KIND_HABIT -> {
-                val habit = container.database.habitDao().get(id) ?: return
+                val habit = container.database.habitDao().get(id) ?: return null
                 val minutes = habit.reminderMinutes
                 if (habit.archived || minutes == null) {
-                    container.reminders.cancelHabit(id); return
+                    container.reminders.cancelHabit(id); return null
                 }
                 container.reminders.scheduleHabit(id, habit.name, minutes, habit.daysMask)
                 val today = LocalDate.now().toEpochDay()
-                if (!ReminderMath.isScheduledDay(habit.daysMask, today)) return
+                if (!ReminderMath.isScheduledDay(habit.daysMask, today)) return null
                 val log = container.database.habitDao().logFor(id, today)
-                if ((log?.count ?: 0) >= habit.targetPerDay) return
-                if (!settings.notificationsEnabled) return
-                Notifier.showReminder(
-                    context, kind, id, habit.name,
+                if ((log?.count ?: 0) >= habit.targetPerDay) return null
+                if (!settings.notificationsEnabled) return null
+                PreparedFire(
+                    kind, id, habit.name,
                     if (persian) "وقت عادتت رسیده" else "Time for your habit",
-                    alarm, persian, settings.snoozeMinutes
+                    alarm, persian, snooze
                 )
             }
             ReminderScheduler.KIND_HABIT_SNOOZE -> {
-                val habit = container.database.habitDao().get(id) ?: return
-                if (habit.archived) return
-                Notifier.showReminder(
-                    context, ReminderScheduler.KIND_HABIT, id, habit.name,
+                val habit = container.database.habitDao().get(id) ?: return null
+                if (habit.archived) return null
+                if (!settings.notificationsEnabled) return null
+                PreparedFire(
+                    ReminderScheduler.KIND_HABIT, id, habit.name,
                     if (persian) "وقت عادتت رسیده" else "Time for your habit",
-                    alarm, persian, settings.snoozeMinutes
+                    alarm, persian, snooze
                 )
             }
-            ReminderScheduler.KIND_TEST -> {
-                Notifier.showReminder(context, kind, 0, title, body, alarm, persian, settings.snoozeMinutes)
-            }
+            ReminderScheduler.KIND_TEST -> PreparedFire(kind, 0, title, body, alarm, persian, snooze)
+            else -> null
         }
     }
 
     suspend fun onAction(context: Context, action: String, kind: String, id: Long, minutes: Int) {
         val app = context as? RoozanehApp ?: (context.applicationContext as? RoozanehApp) ?: return
         val container = app.container
+        AlarmRingService.stop(context)
         Notifier.cancel(context, kind, id)
         when (action) {
             ACTION_DONE -> when (kind) {

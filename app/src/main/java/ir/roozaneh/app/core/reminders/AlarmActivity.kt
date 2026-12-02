@@ -54,8 +54,8 @@ import java.time.LocalTime
 
 /**
  * Full-screen alarm shown over the lock screen (via the notification's full-screen
- * intent). The ringing itself comes from the insistent alarm-channel notification, so
- * it keeps ringing even if this screen cannot be shown; every button here stops it.
+ * intent). The ringing itself is played by [AlarmRingService] on the Alarm volume
+ * stream; every button here stops that service.
  */
 class AlarmActivity : ComponentActivity() {
 

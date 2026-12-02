@@ -16,10 +16,11 @@ data class ReminderHealth(
     val exactAlarms: Boolean,
     val fullScreen: Boolean,
     val batteryUnrestricted: Boolean,
+    val alarmVolumeOn: Boolean,
     val manufacturer: String
 ) {
     val allGood: Boolean
-        get() = notificationsAllowed && alarmChannelOn && exactAlarms && fullScreen && batteryUnrestricted
+        get() = notificationsAllowed && alarmChannelOn && exactAlarms && fullScreen && batteryUnrestricted && alarmVolumeOn
 
     companion object {
         fun check(context: Context): ReminderHealth {
@@ -31,6 +32,7 @@ data class ReminderHealth(
                 exactAlarms = ReminderScheduler(context).canScheduleExact(),
                 fullScreen = Notifier.canFullScreen(context),
                 batteryUnrestricted = power?.isIgnoringBatteryOptimizations(context.packageName) ?: true,
+                alarmVolumeOn = AlarmSound.isAlarmVolumeOn(context),
                 manufacturer = Build.MANUFACTURER.orEmpty().lowercase()
             )
         }
@@ -43,6 +45,12 @@ object ReminderSettingsIntents {
         Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
             .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+
+    fun soundSettings(context: Context): Intent =
+        Intent(Settings.ACTION_SOUND_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+
+    fun dndAccess(context: Context): Intent =
+        Intent(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
 
     fun alarmChannel(context: Context): Intent =
         Intent(Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS)
@@ -119,8 +127,8 @@ object ReminderSettingsIntents {
                 "هواوی/آنر: تنظیمات ← باتری ← راه‌اندازی برنامه ← روزانه را «مدیریت دستی» کن و هر سه گزینه را روشن کن."
             else "Huawei/Honor: Settings → Battery → App launch → set Roozaneh to “Manage manually” and enable all three switches."
             m.contains("samsung") -> if (persian)
-                "سامسونگ: تنظیمات ← مراقبت از دستگاه ← باتری ← محدودیت‌های پس‌زمینه ← روزانه را از «برنامه‌های در خواب» خارج کن و به «برنامه‌های همیشه بیدار» اضافه کن."
-            else "Samsung: Settings → Device care → Battery → Background usage limits → remove Roozaneh from Sleeping apps and add it to Never sleeping apps."
+                "سامسونگ: صدای «هشدار/آلارم» را بالا ببر (نه صدای اعلان — اگر اعلان‌ها بی‌صدا باشند باز هم آلارم باید زنگ بزند). در حالت «مزاحم نشوید»، اجازهٔ «هشدارها و یادآورها» را بده. تنظیمات ← مراقبت از دستگاه ← باتری ← محدودیت‌های پس‌زمینه ← روزانه را از «برنامه‌های در خواب» خارج کن و به «برنامه‌های همیشه بیدار» اضافه کن."
+            else "Samsung: Turn up Alarm volume (not Notification volume — alarms still need Alarm volume). In Do Not Disturb, allow “Alarms and reminders”. Settings → Device care → Battery → Background usage limits → remove Roozaneh from Sleeping apps and add it to Never sleeping apps."
             m.contains("oppo") || m.contains("realme") || m.contains("oneplus") -> if (persian)
                 "اوپو/ریلمی/وان‌پلاس: تنظیمات ← باتری ← روزانه ← «اجازه فعالیت در پس‌زمینه» و «شروع خودکار» را روشن کن."
             else "OPPO/realme/OnePlus: Settings → Battery → Roozaneh → allow background activity and auto-launch."

@@ -39,11 +39,14 @@ class DashboardViewModel(private val container: AppContainer) : ViewModel() {
     val todayLogs: StateFlow<List<HabitLogEntity>> = container.habits.observeLogs(today, today)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
-    val weekly: StateFlow<List<Pair<Long, Int>>> = container.tasks.observeDaily(today - 6, today)
-        .map { counts ->
+    /** Tasks completed on each of the last 7 days (by completion date, not due date). */
+    val weekly: StateFlow<List<Pair<Long, Int>>> = container.database.statsDao().observeAllTopLevel()
+        .map { tasks ->
+            val byDay = tasks.mapNotNull { t -> t.completedAt?.takeIf { t.status == 1 }?.let { ir.roozaneh.app.core.stats.Metrics.dayOf(it) } }
+                .groupingBy { it }.eachCount()
             (0..6).map { offset ->
                 val day = today - 6 + offset
-                day to (counts.firstOrNull { it.day == day }?.done ?: 0)
+                day to (byDay[day] ?: 0)
             }
         }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())

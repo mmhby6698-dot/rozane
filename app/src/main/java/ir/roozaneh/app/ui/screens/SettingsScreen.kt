@@ -96,6 +96,15 @@ fun SettingsScreen(container: AppContainer, settings: AppSettings, persian: Bool
                     }
                 }
                 Spacer(Modifier.height(6.dp))
+                Text(t(persian, "رنگ اصلی برنامه", "Accent color"), style = MaterialTheme.typography.bodyMedium)
+                Spacer(Modifier.height(6.dp))
+                ir.roozaneh.app.ui.theme.AccentPicker(
+                    selected = current.accent,
+                    persian = persian,
+                    enabled = !current.dynamicColor,
+                    onSelect = vm::setAccent
+                )
+                Spacer(Modifier.height(6.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(t(persian, "رنگ پویا (Android 12+)", "Dynamic color (Android 12+)"), modifier = Modifier.weight(1f))
                     Switch(checked = current.dynamicColor, onCheckedChange = vm::setDynamicColor)

@@ -139,6 +139,7 @@ class AiViewModel(private val container: AppContainer) : ViewModel() {
                 modelIds = f.models.split(',').map { it.trim() }.filter { it.isNotEmpty() }
             )
             refreshModels()
+            _state.update { it.copy(form = it.form.copy(id = id, apiKey = "", hasStoredKey = it.form.hasStoredKey || f.apiKey.isNotBlank())) }
             onDone(id)
         }
     }

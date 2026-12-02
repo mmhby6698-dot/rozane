@@ -36,7 +36,9 @@ data class AppSettings(
     /** Minutes before the due time used for new reminders. */
     val defaultReminderOffset: Int = 0,
     val focusMinutes: Int = 25,
-    val breakMinutes: Int = 5
+    val breakMinutes: Int = 5,
+    /** Accent palette key, see ui.theme.Accent. */
+    val accent: String = "violet"
 )
 
 class SettingsRepository(private val context: Context) {
@@ -46,6 +48,7 @@ class SettingsRepository(private val context: Context) {
         val theme = stringPreferencesKey("theme")
         val calendar = booleanPreferencesKey("calendar_jalali")
         val dynamic = booleanPreferencesKey("dynamic_color")
+        val accent = androidx.datastore.preferences.core.stringPreferencesKey("accent")
         val notifications = booleanPreferencesKey("notifications_enabled")
         val digest = booleanPreferencesKey("digest_enabled")
         val digestMinutes = intPreferencesKey("digest_minutes")
@@ -85,7 +88,8 @@ class SettingsRepository(private val context: Context) {
             snoozeMinutes = p[Keys.snooze] ?: 10,
             defaultReminderOffset = p[Keys.reminderOffset] ?: 0,
             focusMinutes = p[Keys.focus] ?: 25,
-            breakMinutes = p[Keys.breakMin] ?: 5
+            breakMinutes = p[Keys.breakMin] ?: 5,
+            accent = p[Keys.accent] ?: "violet"
         )
     }
 
@@ -93,6 +97,7 @@ class SettingsRepository(private val context: Context) {
     suspend fun setTheme(value: String) = put { it[Keys.theme] = value }
     suspend fun setCalendarJalali(value: Boolean) = put { it[Keys.calendar] = value }
     suspend fun setDynamicColor(value: Boolean) = put { it[Keys.dynamic] = value }
+    suspend fun setAccent(value: String) = put { it[Keys.accent] = value }
     suspend fun setNotifications(value: Boolean) = put { it[Keys.notifications] = value }
     suspend fun setDigest(enabled: Boolean) = put { it[Keys.digest] = enabled }
     suspend fun setDigestMinutes(minutes: Int) = put { it[Keys.digestMinutes] = minutes }

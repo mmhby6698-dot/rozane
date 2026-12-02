@@ -150,6 +150,25 @@ fun ReportsScreen(container: AppContainer, persian: Boolean) {
 
         if (!ui.loaded || s == null || p == null) return@LazyColumn
 
+        // Hero summary
+        item {
+            ir.roozaneh.app.ui.theme.HeroHeader(Modifier.fillMaxWidth()) {
+                Text(title, style = MaterialTheme.typography.labelLarge, color = Color.White.copy(alpha = 0.85f))
+                Row(verticalAlignment = Alignment.Bottom) {
+                    Text(PersianText.number(s.completed, persian), style = MaterialTheme.typography.displaySmall, color = Color.White, fontWeight = FontWeight.Bold)
+                    Spacer(Modifier.width(8.dp))
+                    Text(t(persian, "کار انجام شد", "tasks done"), style = MaterialTheme.typography.titleMedium, color = Color.White.copy(alpha = 0.9f), modifier = Modifier.padding(bottom = 6.dp))
+                }
+                Metrics.delta(s.completed, p.completed)?.let { d ->
+                    Text(
+                        (if (d >= 0) "▲ " else "▼ ") + PersianText.number(kotlin.math.abs(d), persian) + t(persian, "٪ نسبت به دوره قبل", "% vs previous period"),
+                        style = MaterialTheme.typography.bodyMedium, color = Color.White
+                    )
+                }
+                ui.insights.firstOrNull()?.let { Text(if (persian) it.fa else it.en, style = MaterialTheme.typography.bodySmall, color = Color.White.copy(alpha = 0.85f), modifier = Modifier.padding(top = 6.dp)) }
+            }
+        }
+
         // KPIs
         item {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {

@@ -61,6 +61,10 @@ class SettingsViewModel(private val container: AppContainer) : ViewModel() {
         viewModelScope.launch { container.settings.setCalendarJalali(value) }
     }
 
+    fun setAccent(value: String) {
+        viewModelScope.launch { container.settings.setAccent(value) }
+    }
+
     fun setDynamicColor(value: Boolean) {
         viewModelScope.launch { container.settings.setDynamicColor(value) }
     }

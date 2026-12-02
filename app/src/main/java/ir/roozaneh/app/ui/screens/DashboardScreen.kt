@@ -97,23 +97,19 @@ fun DashboardScreen(
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         item {
-            Card(
-                shape = RoundedCornerShape(26.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primary),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Box(Modifier.background(Brush.linearGradient(listOf(Violet, Color(0xFF5A4AD1))))) {
-                    Row(modifier = Modifier.padding(20.dp), verticalAlignment = Alignment.CenterVertically) {
+            ir.roozaneh.app.ui.theme.HeroHeader(Modifier.fillMaxWidth()) {
+                run {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
-                            Text(if (persian) "سلام 👋" else "Hello 👋", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.85f))
+                            Text(if (persian) "سلام 👋" else "Hello 👋", style = MaterialTheme.typography.titleMedium, color = Color.White.copy(alpha = 0.85f))
                             Spacer(Modifier.height(4.dp))
-                            Text(DateFormatting.full(today, persian, settings.calendarJalali), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onPrimary)
-                            Text(DateFormatting.weekday(today, persian, short = false), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.8f))
+                            Text(DateFormatting.full(today, persian, settings.calendarJalali), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, color = Color.White)
+                            Text(DateFormatting.weekday(today, persian, short = false), style = MaterialTheme.typography.bodyMedium, color = Color.White.copy(alpha = 0.8f))
                             Spacer(Modifier.height(12.dp))
-                            Text(if (totalToday == 0) t(persian, "برای امروز برنامه‌ای ثبت نشده", "No tasks scheduled today") else if (persian) "${ir.roozaneh.app.core.PersianText.number(doneToday, true)} از ${ir.roozaneh.app.core.PersianText.number(totalToday, true)} کار امروز انجام شده" else "$doneToday of $totalToday tasks done", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.9f))
+                            Text(if (totalToday == 0) t(persian, "برای امروز برنامه‌ای ثبت نشده", "No tasks scheduled today") else if (persian) "${ir.roozaneh.app.core.PersianText.number(doneToday, true)} از ${ir.roozaneh.app.core.PersianText.number(totalToday, true)} کار امروز انجام شده" else "$doneToday of $totalToday tasks done", style = MaterialTheme.typography.bodySmall, color = Color.White.copy(alpha = 0.9f))
                         }
-                        ProgressRing(progress = if (totalToday == 0) 0f else doneToday.toFloat() / totalToday, size = 84.dp, stroke = 8.dp, color = MaterialTheme.colorScheme.onPrimary, track = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.22f)) {
-                            Text(if (totalToday == 0) "—" else "${(doneToday * 100 / totalToday)}%", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onPrimary, fontWeight = FontWeight.Bold)
+                        ProgressRing(progress = if (totalToday == 0) 0f else doneToday.toFloat() / totalToday, size = 84.dp, stroke = 8.dp, color = Color.White, track = Color.White.copy(alpha = 0.22f)) {
+                            Text(if (totalToday == 0) "—" else "${(doneToday * 100 / totalToday)}%", style = MaterialTheme.typography.titleSmall, color = Color.White, fontWeight = FontWeight.Bold)
                         }
                     }
                 }

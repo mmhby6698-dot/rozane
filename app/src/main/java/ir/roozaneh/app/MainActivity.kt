@@ -80,6 +80,7 @@ class MainActivity : FragmentActivity() {
             RoozanehTheme(
                 darkTheme = dark,
                 dynamicColor = current?.dynamicColor ?: false,
+                accent = current?.accent ?: "violet",
                 rtl = persian
             ) {
                 if (current == null) {

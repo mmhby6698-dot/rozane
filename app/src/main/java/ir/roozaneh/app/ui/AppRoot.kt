@@ -67,6 +67,7 @@ import ir.roozaneh.app.ui.screens.HabitsScreen
 import ir.roozaneh.app.ui.screens.MoreScreen
 import ir.roozaneh.app.ui.screens.ProjectsScreen
 import ir.roozaneh.app.ui.screens.RemindersScreen
+import ir.roozaneh.app.ui.screens.AiHubScreen
 import ir.roozaneh.app.ui.screens.ReportsScreen
 import ir.roozaneh.app.ui.screens.SearchScreen
 import ir.roozaneh.app.ui.screens.SettingsScreen
@@ -202,7 +203,7 @@ fun AppRoot(container: AppContainer, settings: AppSettings, persian: Boolean) {
                 )
             },
             bottomBar = {
-                NavigationBar(containerColor = MaterialTheme.colorScheme.surface) {
+                NavigationBar(containerColor = MaterialTheme.colorScheme.surfaceContainer, tonalElevation = 3.dp) {
                     bottomDestinations.forEach { destination ->
                         NavigationBarItem(
                             selected = route == destination.route,
@@ -212,7 +213,9 @@ fun AppRoot(container: AppContainer, settings: AppSettings, persian: Boolean) {
                             },
                             label = { Text(t(persian, destination.fa, destination.en)) },
                             colors = NavigationBarItemDefaults.colors(
-                                indicatorColor = MaterialTheme.colorScheme.primaryContainer
+                                indicatorColor = MaterialTheme.colorScheme.primaryContainer,
+                                selectedIconColor = MaterialTheme.colorScheme.primary,
+                                selectedTextColor = MaterialTheme.colorScheme.primary
                             )
                         )
                     }
@@ -223,7 +226,9 @@ fun AppRoot(container: AppContainer, settings: AppSettings, persian: Boolean) {
                     FloatingActionButton(
                         onClick = { editor = EditorTarget() },
                         containerColor = MaterialTheme.colorScheme.primary,
-                        contentColor = MaterialTheme.colorScheme.onPrimary
+                        contentColor = MaterialTheme.colorScheme.onPrimary,
+                        shape = RoundedCornerShape(20.dp),
+                        elevation = androidx.compose.material3.FloatingActionButtonDefaults.elevation(8.dp)
                     ) {
                         Icon(Icons.Filled.Add, contentDescription = t(persian, "کار جدید", "New task"))
                     }
@@ -276,7 +281,7 @@ fun AppRoot(container: AppContainer, settings: AppSettings, persian: Boolean) {
                         onTemplates = { go(Routes.TEMPLATES) },
                         onSearch = { go(Routes.SEARCH) },
                         onReminders = { go(Routes.REMINDERS) },
-                        onAiAccess = { go(Routes.SETTINGS) },
+                        onAiAccess = { go(Routes.AI) },
                         onSettings = { go(Routes.SETTINGS) }
                     )
                 }
@@ -290,6 +295,9 @@ fun AppRoot(container: AppContainer, settings: AppSettings, persian: Boolean) {
                             editor = EditorTarget(projectId = projectId)
                         }
                     )
+                }
+                composable(Routes.AI) {
+                    AiHubScreen(container = container, persian = persian)
                 }
                 composable(Routes.REPORTS) {
                     ReportsScreen(container = container, persian = persian)
@@ -344,7 +352,7 @@ private fun titleFor(route: String, persian: Boolean): String = when (route) {
     Routes.TEMPLATES -> t(persian, "قالب‌ها", "Templates")
     Routes.SEARCH -> t(persian, "جست‌وجو و آرشیو", "Search & archive")
     Routes.REMINDERS -> t(persian, "یادآوری‌ها", "Reminders")
-    Routes.AI -> t(persian, "اتصال به AI", "AI Access")
+    Routes.AI -> t(persian, "دستیار هوشمند", "AI assistant")
     Routes.SETTINGS -> t(persian, "تنظیمات", "Settings")
     else -> t(persian, "روزانه", "Roozaneh")
 }

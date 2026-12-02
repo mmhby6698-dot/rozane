@@ -60,6 +60,10 @@
         </service>
 
         <receiver
+            android:name=".core.reminders.QuickAddReceiver"
+            android:exported="false" />
+
+        <receiver
             android:name=".core.reminders.ReminderReceiver"
             android:exported="false" />
 

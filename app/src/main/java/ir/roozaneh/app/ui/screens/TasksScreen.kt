@@ -237,6 +237,7 @@ fun TasksScreen(
                 items(tasks, key = { it.task.id }) { item ->
                     val project = item.task.projectId?.let { projectMap[it] }
                     TaskCard(
+                        modifier = Modifier.animateItem(),
                         item = item,
                         persian = persian,
                         calendarJalali = settings.calendarJalali,

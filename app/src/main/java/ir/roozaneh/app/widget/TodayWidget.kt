@@ -15,6 +15,7 @@ import androidx.glance.appwidget.GlanceAppWidgetReceiver
 import androidx.glance.appwidget.SizeMode
 import androidx.glance.appwidget.action.ActionCallback
 import androidx.glance.appwidget.action.actionRunCallback
+import androidx.glance.appwidget.action.actionStartActivity
 import androidx.glance.appwidget.cornerRadius
 import androidx.glance.appwidget.provideContent
 import androidx.glance.appwidget.updateAll
@@ -56,6 +57,7 @@ class TodayWidget : GlanceAppWidget() {
         val tasks = runCatching {
             app.container.tasks.observeForDay(today).first()
         }.getOrDefault(emptyList())
+        val overdue = runCatching { app.container.database.taskDao().overdueCount(today) }.getOrDefault(0)
         val language = app.currentSettings.language
         val persian = language != "en"
         val dark = (context.resources.configuration.uiMode and
@@ -89,9 +91,27 @@ class TodayWidget : GlanceAppWidget() {
                         ),
                         modifier = GlanceModifier.fillMaxWidth()
                     )
+                    if (overdue > 0) {
+                        Text(
+                            text = (if (persian) "${ir.roozaneh.app.core.PersianText.number(overdue, true)} عقب‌افتاده" else "$overdue overdue") + "  ",
+                            style = TextStyle(color = ColorProvider(Color(0xFFE17055)), fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                        )
+                    }
                     Text(
-                        text = "${done}/${tasks.size}",
+                        text = ir.roozaneh.app.core.PersianText.digits("${done}/${tasks.size}", persian),
                         style = TextStyle(color = ColorProvider(accent), fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                    )
+                    Spacer(modifier = GlanceModifier.width(8.dp))
+                    Text(
+                        text = " ＋ ",
+                        style = TextStyle(color = ColorProvider(Color.White), fontSize = 15.sp, fontWeight = FontWeight.Bold),
+                        modifier = GlanceModifier.background(ColorProvider(accent)).cornerRadius(12.dp).padding(horizontal = 6.dp, vertical = 2.dp)
+                            .clickable(actionStartActivity(
+                                android.content.Intent(context, MainActivity::class.java)
+                                    .putExtra(MainActivity.EXTRA_QUICK_ADD, true)
+                                    .setAction("ir.roozaneh.QUICK_ADD")
+                                    .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK or android.content.Intent.FLAG_ACTIVITY_CLEAR_TOP)
+                            ))
                     )
                 }
                 Spacer(modifier = GlanceModifier.height(8.dp))
@@ -104,7 +124,12 @@ class TodayWidget : GlanceAppWidget() {
                     tasks.take(5).forEach { item ->
                         Row(
                             modifier = GlanceModifier.fillMaxWidth().padding(vertical = 2.dp)
-                                .clickable(actionStartActivity<MainActivity>()),
+                                .clickable(actionStartActivity(
+                                    android.content.Intent(context, MainActivity::class.java)
+                                        .putExtra(MainActivity.EXTRA_OPEN_TASK, item.task.id)
+                                        .setAction("ir.roozaneh.OPEN_TASK_${item.task.id}")
+                                        .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK or android.content.Intent.FLAG_ACTIVITY_CLEAR_TOP)
+                                )),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text(
@@ -161,6 +186,24 @@ object WidgetUpdater {
     fun requestUpdate(context: Context) {
         CoroutineScope(Dispatchers.IO).launch {
             runCatching { TodayWidget().updateAll(context) }
+        }
+    }
+}
+
+
+/** Keeps the widget fresh across midnight and slow-changing state (overdue count). */
+class WidgetRefreshWorker(context: Context, params: androidx.work.WorkerParameters) : androidx.work.CoroutineWorker(context, params) {
+    override suspend fun doWork(): Result {
+        runCatching { TodayWidget().updateAll(applicationContext) }
+        return Result.success()
+    }
+
+    companion object {
+        const val NAME = "widget_refresh"
+        fun schedule(context: Context) {
+            val request = androidx.work.PeriodicWorkRequestBuilder<WidgetRefreshWorker>(30, java.util.concurrent.TimeUnit.MINUTES).build()
+            androidx.work.WorkManager.getInstance(context)
+                .enqueueUniquePeriodicWork(NAME, androidx.work.ExistingPeriodicWorkPolicy.KEEP, request)
         }
     }
 }

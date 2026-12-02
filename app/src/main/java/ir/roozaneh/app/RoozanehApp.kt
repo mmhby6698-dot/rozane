@@ -37,7 +37,11 @@ class RoozanehApp : Application() {
         scope.launch {
             container.settings.settings.collect {
                 val styleChanged = it.alarmStyle != container.reminders.alarmStyle
+                val quickAddChanged = it.quickAddNotification != currentSettings.quickAddNotification || it.language != currentSettings.language
                 currentSettings = it
+                if (quickAddChanged || it.quickAddNotification) {
+                    runCatching { ir.roozaneh.app.core.reminders.QuickAddNotification.update(this@RoozanehApp, it.quickAddNotification) }
+                }
                 container.reminders.alarmStyle = it.alarmStyle
                 if (styleChanged) runCatching { container.tasks.rescheduleAll() }
             }
@@ -47,6 +51,7 @@ class RoozanehApp : Application() {
             runCatching { container.tasks.rescheduleAll() }
             runCatching { container.habits.rescheduleReminders() }
             scheduleDigest()
+            runCatching { ir.roozaneh.app.widget.WidgetRefreshWorker.schedule(this@RoozanehApp) }
         }
     }
 

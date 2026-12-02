@@ -61,6 +61,10 @@ class SettingsViewModel(private val container: AppContainer) : ViewModel() {
         viewModelScope.launch { container.settings.setCalendarJalali(value) }
     }
 
+    fun setQuickAddNotification(value: Boolean) {
+        viewModelScope.launch { container.settings.setQuickAddNotification(value) }
+    }
+
     fun setAccent(value: String) {
         viewModelScope.launch { container.settings.setAccent(value) }
     }

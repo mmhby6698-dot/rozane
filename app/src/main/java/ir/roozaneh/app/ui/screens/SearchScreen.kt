@@ -89,6 +89,7 @@ fun SearchScreen(
                 ) {
                     items(results, key = { it.task.id }) { item ->
                         TaskCard(
+                            modifier = Modifier.animateItem(),
                             item = item,
                             persian = persian,
                             calendarJalali = settings.calendarJalali,
@@ -115,7 +116,7 @@ fun SearchScreen(
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     items(archived, key = { it.task.id }) { item ->
-                        Row {
+                        Row(Modifier.animateItem()) {
                             TaskCard(
                                 item = item,
                                 persian = persian,

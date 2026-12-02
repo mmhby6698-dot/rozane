@@ -110,6 +110,13 @@ fun SettingsScreen(container: AppContainer, settings: AppSettings, persian: Bool
                     Switch(checked = current.dynamicColor, onCheckedChange = vm::setDynamicColor)
                 }
                 Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text(t(persian, "اعلان افزودن سریع", "Quick-add notification"))
+                        Text(t(persian, "از نوار اعلان، کار بنویس و اضافه کن", "Add tasks right from the notification shade"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    Switch(checked = current.quickAddNotification, onCheckedChange = vm::setQuickAddNotification)
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(t(persian, "تقویم شمسی", "Jalali calendar"), modifier = Modifier.weight(1f))
                     Switch(checked = current.calendarJalali, onCheckedChange = vm::setCalendarJalali)
                 }

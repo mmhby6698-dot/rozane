@@ -1,3 +1,5 @@
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
@@ -5,6 +7,24 @@ plugins {
     id("org.jetbrains.kotlin.plugin.serialization")
     id("com.google.devtools.ksp")
 }
+
+val signingPropertiesFile = rootProject.file("signing.properties")
+val signingProperties = Properties().apply {
+    if (signingPropertiesFile.isFile) {
+        signingPropertiesFile.inputStream().use { load(it) }
+    }
+}
+fun signingValue(property: String, environment: String): String? =
+    signingProperties.getProperty(property)?.takeIf { it.isNotBlank() }
+        ?: System.getenv(environment)?.takeIf { it.isNotBlank() }
+
+val releaseStorePath = signingValue("storeFile", "ROOZANEH_STORE_FILE")
+val releaseStorePassword = signingValue("storePassword", "ROOZANEH_STORE_PASSWORD")
+val releaseKeyAlias = signingValue("keyAlias", "ROOZANEH_KEY_ALIAS")
+val releaseKeyPassword = signingValue("keyPassword", "ROOZANEH_KEY_PASSWORD")
+val hasReleaseSigning = listOf(
+    releaseStorePath, releaseStorePassword, releaseKeyAlias, releaseKeyPassword
+).all { !it.isNullOrBlank() }
 
 android {
     namespace = "ir.roozaneh.app"
@@ -24,11 +44,12 @@ android {
 
     signingConfigs {
         create("release") {
-            // Debug-style local keystore so that a installable, self-signed release APK can be produced.
-            storeFile = file("roozaneh-release.jks")
-            storePassword = "roozaneh"
-            keyAlias = "roozaneh"
-            keyPassword = "roozaneh"
+            if (hasReleaseSigning) {
+                storeFile = file(releaseStorePath!!)
+                storePassword = releaseStorePassword
+                keyAlias = releaseKeyAlias
+                keyPassword = releaseKeyPassword
+            }
         }
     }
 
@@ -37,7 +58,10 @@ android {
             isMinifyEnabled = false
             isShrinkResources = false
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
-            signingConfig = signingConfigs.getByName("release")
+            // Without local signing credentials, Gradle produces an unsigned release APK.
+            if (hasReleaseSigning) {
+                signingConfig = signingConfigs.getByName("release")
+            }
         }
     }
 

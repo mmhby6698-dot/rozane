@@ -30,10 +30,18 @@ app/build/outputs/apk/debug/app-debug.apk
 ### نکته‌های نسخه
 
 - حداقل اندروید: ۱۰ (API 29)؛ هدف: اندروید ۱۵ (API 35).
-- نسخهٔ منتشرشده با کلید محلی خودِ پروژه امضا شده است؛ برای انتشار در Google Play باید کلید خودتان را جایگزین کنید.
-- برای یادآوری‌های دقیق، در تنظیمات اندروید «زنگ هشدار و یادآور» (Alarms & reminders) را برای این برنامه فعال کنید. در غیر این صورت از یادآوری تقریبی استفاده می‌شود.
+- به‌صورت پیش‌فرض APK نسخهٔ Release بدون امضا ساخته می‌شود. برای امضای محلی، فایل `signing.properties` را در ریشهٔ پروژه بسازید؛ این فایل و کلید امضا نباید وارد Git شوند.
+- قالب فایل امضا (مقادیر را با اطلاعات کلید خصوصی خودتان جایگزین کنید):
 
----
+```properties
+storeFile=../keys/roozaneh-release.jks
+storePassword=YOUR_STORE_PASSWORD
+keyAlias=YOUR_KEY_ALIAS
+keyPassword=YOUR_KEY_PASSWORD
+```
+
+- مسیر کلید را نسبت به پوشهٔ ماژول `app` تنظیم کنید، یا از متغیرهای محیطی `ROOZANEH_STORE_FILE`، `ROOZANEH_STORE_PASSWORD`، `ROOZANEH_KEY_ALIAS` و `ROOZANEH_KEY_PASSWORD` استفاده کنید.
+- برای یادآوری‌های دقیق، در تنظیمات اندروید «زنگ هشدار و یادآور» (Alarms & reminders) را برای این برنامه فعال کنید. در غیر این صورت از یادآوری تقریبی استفاده می‌شود.
 
 ## ۲. ساخت از سورس
 
@@ -44,7 +52,7 @@ app/build/outputs/apk/debug/app-debug.apk
 echo 'sdk.dir=/path/to/Android/Sdk' > local.properties
 
 ./gradlew :app:assembleDebug      # APK دیباگ
-./gradlew :app:assembleRelease    # APK امضاشده (کلید در app/roozaneh-release.jks)
+./gradlew :app:assembleRelease    # APK ریلیز؛ بدون signing.properties بدون امضا
 ./gradlew :app:testDebugUnitTest  # تست‌های واحد (تقویم جلالی و پارسر AI)
 ```
 
@@ -119,3 +127,9 @@ app/src/main/java/ir/roozaneh/app/
 - ویجت به‌روزرسانی خودکار دوره‌ای ندارد و با تغییر داده‌ها و باز کردن برنامه به‌روز می‌شود.
 - جست‌وجو ساده (LIKE) است، نه جست‌وجوی معنایی.
 - نسخهٔ ۱ هیچ همگام‌سازی ابری ندارد؛ پشتیبان‌گیری دستی است.
+
+## ۸. نکات امنیتی توسعه
+
+- هرگز فایل `*.jks`، `*.keystore`، `signing.properties`، `local.properties` یا فایل‌های `.env` را Commit نکنید.
+- کلید امضای Release باید خارج از مخزن و با دسترسی محدود نگهداری شود.
+- اگر کلید یا رمز قبلاً در یک مخزن عمومی قرار گرفته، حذف فایل از آخرین نسخه به‌تنهایی آن را از تاریخچهٔ Git پاک نمی‌کند؛ پاک‌سازی تاریخچه و تعویض کلید باید جداگانه و با برنامهٔ حفظ امکان به‌روزرسانی نصب‌های موجود انجام شود.

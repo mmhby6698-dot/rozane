@@ -101,7 +101,7 @@ fun DashboardScreen(
                             Text(DateFormatting.full(today, persian, settings.calendarJalali), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onPrimary)
                             Text(DateFormatting.weekday(today, persian, short = false), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.8f))
                             Spacer(Modifier.height(12.dp))
-                            Text(if (persian) "$doneToday از $totalToday کار امروز انجام شده" else "$doneToday of $totalToday tasks done", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.9f))
+                            Text(if (totalToday == 0) t(persian, "برای امروز برنامه‌ای ثبت نشده", "No tasks scheduled today") else if (persian) "$doneToday از $totalToday کار امروز انجام شده" else "$doneToday of $totalToday tasks done", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.9f))
                         }
                         ProgressRing(progress = if (totalToday == 0) 0f else doneToday.toFloat() / totalToday, size = 84.dp, stroke = 8.dp, color = MaterialTheme.colorScheme.onPrimary, track = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.22f)) {
                             Text(if (totalToday == 0) "—" else "${(doneToday * 100 / totalToday)}%", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onPrimary, fontWeight = FontWeight.Bold)
@@ -120,7 +120,7 @@ fun DashboardScreen(
         }
 
         item {
-            SectionTitle(text = t(persian, "وظایف امروز", "Today's tasks"), trailing = { TextButton(onClick = onOpenCalendar) { Text(t(persian, "تقویم", "Calendar"), style = MaterialTheme.typography.labelLarge) } })
+            SectionTitle(text = t(persian, "وظایف امروز", "Today's tasks"), trailing = { Row(verticalAlignment = Alignment.CenterVertically) { TextButton(onClick = onOpenCalendar) { Text(t(persian, "تقویم", "Calendar"), style = MaterialTheme.typography.labelLarge) }; TextButton(onClick = onNewTask) { Text(t(persian, "افزودن", "Add"), style = MaterialTheme.typography.labelLarge) } } })
         }
 
         if (todayTasks.isEmpty()) {

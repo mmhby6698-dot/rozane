@@ -20,7 +20,9 @@ import java.time.LocalDate
 class TaskRepository(
     private val context: Context,
     private val db: AppDatabase,
-    private val scheduler: ReminderScheduler
+    private val scheduler: ReminderScheduler,
+    /** Whether monthly/yearly recurrence follows the Jalali calendar (the user's calendar setting). */
+    private val jalaliCalendar: suspend () -> Boolean = { true }
 ) {
     private val taskDao = db.taskDao()
     private val checklistDao = db.checklistDao()
@@ -77,14 +79,23 @@ class TaskRepository(
         tagIds: List<Long>? = null
     ): Long {
         val now = System.currentTimeMillis()
+        val isNew = task.id == 0L
+        val before = if (isNew) null else taskDao.getPlain(task.id)
+        // Editing without touching the schedule (e.g. only the title) must not throw away a
+        // pending alarm that differs from the configured one: a snoozed reminder, or one
+        // that already fired / was missed (remindAt null or in the past).
+        val scheduleUnchanged = before != null && before.status == 0 && !before.archived &&
+            before.dueDate == task.dueDate &&
+            before.dueMinutes == task.dueMinutes &&
+            before.reminderOffset == task.reminderOffset
         val prepared = task.copy(
-            remindAt = if (task.status == 0 && !task.archived) {
-                ReminderMath.upcoming(task.dueDate, task.dueMinutes, task.reminderOffset, now)
-            } else null,
+            remindAt = when {
+                task.status != 0 || task.archived -> null
+                scheduleUnchanged -> before!!.remindAt
+                else -> ReminderMath.upcoming(task.dueDate, task.dueMinutes, task.reminderOffset, now)
+            },
             updatedAt = now
         )
-        val isNew = prepared.id == 0L
-        val before = if (isNew) null else taskDao.getPlain(prepared.id)
         val id = db.withTransaction {
             val newId = if (isNew) taskDao.upsert(prepared) else {
                 taskDao.upsert(prepared)
@@ -158,10 +169,11 @@ class TaskRepository(
             )
             if (done && task.recurrence > 0) {
                 val baseDate = task.dueDate ?: LocalDate.now().toEpochDay()
-                var nextDate = ReminderScheduler.nextOccurrence(baseDate, task.recurrence)
+                val jalali = runCatching { jalaliCalendar() }.getOrDefault(true)
+                var nextDate = ReminderScheduler.nextOccurrence(baseDate, task.recurrence, jalali)
                 // Never create the next occurrence in the past (e.g. completing an old daily task).
                 val today = LocalDate.now().toEpochDay()
-                while (nextDate < today) nextDate = ReminderScheduler.nextOccurrence(nextDate, task.recurrence)
+                while (nextDate < today) nextDate = ReminderScheduler.nextOccurrence(nextDate, task.recurrence, jalali)
                 val candidate = task.copy(
                     id = 0,
                     status = 0,

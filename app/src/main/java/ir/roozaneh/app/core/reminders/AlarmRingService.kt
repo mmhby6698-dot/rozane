@@ -1,5 +1,6 @@
 package ir.roozaneh.app.core.reminders
 
+import android.app.Notification
 import android.app.Service
 import android.content.Context
 import android.content.Intent
@@ -15,6 +16,7 @@ import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
 import android.os.PowerManager
+import android.util.Log
 import android.os.VibrationEffect
 import android.os.Vibrator
 import android.os.VibratorManager
@@ -43,6 +45,10 @@ class AlarmRingService : Service() {
     private var focusRequest: AudioFocusRequest? = null
     private var ringing = false
     private var notifId = 0
+    /** Notification used for the foreground slot, so a later alarm cannot replace it. */
+    private var foregroundNotification: Notification? = null
+    /** Notification ids of every alarm currently ringing (several can overlap). */
+    private val activeAlarms = LinkedHashSet<Int>()
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -62,10 +68,11 @@ class AlarmRingService : Service() {
                 val kind = intent.getStringExtra(ReminderScheduler.EXTRA_KIND).orEmpty()
                 val id = intent.getLongExtra(ReminderScheduler.EXTRA_ID, -1)
                 val minutes = intent.getIntExtra(ReminderScheduler.EXTRA_MINUTES, 0)
-                end(removeNotification = true)
+                // Only this alarm is acted on; another alarm that is still ringing keeps ringing.
+                release(Notifier.notificationId(kind, id), removeNotification = true)
                 scope.launch {
                     ReminderActions.onAction(applicationContext, intent.action!!, kind, id, minutes)
-                    stopSelf()
+                    if (activeAlarms.isEmpty()) stopSelf()
                 }
                 return START_NOT_STICKY
             }
@@ -79,29 +86,47 @@ class AlarmRingService : Service() {
         val alarmStyle = settings?.alarmStyle != "notification"
         val persian = settings?.language != "en"
         val snooze = settings?.snoozeMinutes ?: 10
-        notifId = Notifier.notificationId(kind, id)
+        val thisId = Notifier.notificationId(kind, id)
+        val alreadyRinging = ringing && foregroundNotification != null
 
         val notification = Notifier.buildReminder(
             this, kind, id, title, body, alarmStyle, persian, snooze,
             playSoundInNotification = !alarmStyle
         )
         val type = if (Build.VERSION.SDK_INT >= 29) ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK else 0
-        ServiceCompat.startForeground(this, notifId, notification, type)
+        if (alreadyRinging) {
+            // Another alarm is ringing: satisfy startForeground with the existing id and
+            // notification so that alarm's notification (and its actions) is not replaced.
+            ServiceCompat.startForeground(this, notifId, foregroundNotification!!, type)
+        } else {
+            notifId = thisId
+            foregroundNotification = notification
+            ServiceCompat.startForeground(this, notifId, notification, type)
+        }
 
         val notificationsOff = settings?.notificationsEnabled == false && kind != ReminderScheduler.KIND_TEST
         if (!alarmStyle || notificationsOff) {
+            if (alreadyRinging) {
+                // Heads-up reminder only (or disabled): never cut off the alarm already ringing.
+                if (!notificationsOff && thisId != notifId) Notifier.postNotification(this, thisId, notification)
+                return START_NOT_STICKY
+            }
             // Heads-up reminder only (or disabled): leave the notification and exit.
             ServiceCompat.stopForeground(this, if (notificationsOff) ServiceCompat.STOP_FOREGROUND_REMOVE else ServiceCompat.STOP_FOREGROUND_DETACH)
             if (notificationsOff) Notifier.cancel(this, notifId)
+            foregroundNotification = null
             stopSelf()
             return START_NOT_STICKY
         }
 
+        if (alreadyRinging && thisId != notifId) Notifier.postNotification(this, thisId, notification)
+        activeAlarms.add(thisId)
         if (!ringing) startRinging()
-        // Validate the underlying task/habit; stale or already-done alarms are silenced.
+        // Validate the underlying task/habit; stale or already-done alarms are silenced
+        // without silencing other alarms that are still ringing.
         scope.launch {
             if (!ReminderActions.shouldPresent(applicationContext, intent ?: return@launch)) {
-                handler.post { end(removeNotification = true) }
+                handler.post { release(thisId, removeNotification = true) }
             }
         }
         handler.removeCallbacks(timeout)
@@ -204,8 +229,34 @@ class AlarmRingService : Service() {
         handler.removeCallbacks(reloop)
     }
 
+    /** Removes one alarm; the service keeps ringing while another active alarm remains. */
+    private fun release(id: Int, removeNotification: Boolean) {
+        activeAlarms.remove(id)
+        if (activeAlarms.isEmpty()) {
+            end(removeNotification)
+            return
+        }
+        if (id != notifId) {
+            if (removeNotification) Notifier.cancel(this, id)
+            return
+        }
+        // The released alarm owned the foreground notification: hand it to a remaining one.
+        val next = activeAlarms.first()
+        val nextNotification = Notifier.activeNotification(this, next)
+        if (removeNotification) Notifier.cancel(this, id)
+        notifId = next
+        if (nextNotification != null) {
+            foregroundNotification = nextNotification
+            val type = if (Build.VERSION.SDK_INT >= 29) ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK else 0
+            runCatching { ServiceCompat.startForeground(this, next, nextNotification, type) }
+        }
+    }
+
     internal fun end(removeNotification: Boolean) {
         ringing = false
+        val others = activeAlarms.filter { it != notifId }
+        activeAlarms.clear()
+        foregroundNotification = null
         handler.removeCallbacks(timeout)
         handler.removeCallbacks(reloop)
         releasePlayer()
@@ -216,6 +267,7 @@ class AlarmRingService : Service() {
         if (removeNotification) {
             ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
             Notifier.cancel(this, notifId)
+            others.forEach { Notifier.cancel(this, it) }
         } else {
             ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_DETACH)
         }
@@ -231,6 +283,7 @@ class AlarmRingService : Service() {
     }
 
     companion object {
+        private const val TAG = "AlarmRingService"
         const val ACTION_FIRE = "ir.roozaneh.alarm.FIRE"
         const val ACTION_STOP = "ir.roozaneh.alarm.STOP"
         const val EXTRA_CANCEL_NOTIFICATION = "cancel_notification"
@@ -245,8 +298,36 @@ class AlarmRingService : Service() {
         fun startFromAlarm(context: Context, fireIntent: Intent) {
             val i = Intent(context, AlarmRingService::class.java).setAction(ACTION_FIRE)
             fireIntent.extras?.let { i.putExtras(it) }
-            ContextCompat.startForegroundService(context, i)
+            try {
+                ContextCompat.startForegroundService(context, i)
+            } catch (e: Exception) {
+            // Android 12+ can refuse a foreground-service start from the background
+            // (ForegroundServiceStartNotAllowedException). Never fail silently: post the
+            // alarm notification instead, with sound on the alarm stream.
+            Log.e(TAG, "Could not start alarm service; posting fallback notification", e)
+            postFallbackNotification(context, fireIntent)
+            }
         }
+
+        private fun postFallbackNotification(context: Context, fireIntent: Intent) {
+        runCatching {
+            Notifier.ensureChannels(context)
+            val kind = fireIntent.getStringExtra(ReminderScheduler.EXTRA_KIND) ?: ReminderScheduler.KIND_TEST
+            val id = fireIntent.getLongExtra(ReminderScheduler.EXTRA_ID, 0L)
+            val settings = (context.applicationContext as? RoozanehApp)?.currentSettings
+            if (settings?.notificationsEnabled == false && kind != ReminderScheduler.KIND_TEST) return
+            val persian = settings?.language != "en"
+            val title = fireIntent.getStringExtra(ReminderScheduler.EXTRA_TITLE).orEmpty()
+                .ifBlank { if (persian) "آلارم" else "Alarm" }
+            val body = fireIntent.getStringExtra(ReminderScheduler.EXTRA_BODY).orEmpty()
+            Notifier.showReminder(
+                context, kind, id, title, body,
+                alarmStyle = settings?.alarmStyle != "notification",
+                persian = persian,
+                snoozeMinutes = settings?.snoozeMinutes ?: 10
+            )
+        }.onFailure { Log.e(TAG, "Fallback alarm notification failed", it) }
+    }
 
         @Volatile private var instance: AlarmRingService? = null
 

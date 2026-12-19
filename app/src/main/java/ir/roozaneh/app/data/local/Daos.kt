@@ -337,6 +337,12 @@ interface StatsDao {
     @Insert
     suspend fun insertEvent(event: TaskEventEntity): Long
 
+    @Query("SELECT * FROM task_events ORDER BY at ASC")
+    fun observeAllEvents(): Flow<List<TaskEventEntity>>
+
+    @Query("SELECT * FROM tasks")
+    fun observeAllTasks(): Flow<List<TaskEntity>>
+
     @Query("SELECT * FROM task_events WHERE at BETWEEN :from AND :to ORDER BY at ASC")
     fun observeEvents(from: Long, to: Long): Flow<List<TaskEventEntity>>
 

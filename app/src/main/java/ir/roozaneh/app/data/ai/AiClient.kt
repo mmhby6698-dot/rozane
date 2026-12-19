@@ -48,20 +48,17 @@ class AiClient {
             if (reply.text.isBlank()) throw AiException("Empty response") else reply.text.trim()
         }
 
-    fun complete(
+    /** URL, JSON body and headers of a completion request (no network). */
+    internal fun buildRequest(
         provider: AiProviderEntity,
-        apiKey: String,
+        key: String,
         model: String,
         prompt: String,
-        system: String? = null,
-        maxTokens: Int = 1500
-    ): AiResult {
-        val started = System.currentTimeMillis()
-        val key = apiKey.trim()
-        if (key.isEmpty()) throw AiException("Missing API key for ${provider.name}")
+        system: String?,
+        maxTokens: Int
+    ): Triple<String, kotlinx.serialization.json.JsonObject, Map<String, String>> {
         val base = provider.baseUrl.trim().trimEnd('/')
-
-        val (url, body, headers) = when (provider.kind.uppercase()) {
+        return when (provider.kind.uppercase()) {
             "ANTHROPIC" -> Triple(
                 if (base.contains("/v1/messages")) base else "$base/v1/messages",
                 buildJsonObject {
@@ -81,7 +78,9 @@ class AiClient {
             "GEMINI" -> {
                 val root = if (base.contains("/v1beta")) base else "$base/v1beta"
                 Triple(
-                    "$root/models/$model:generateContent?key=$key",
+                    // The key goes in the x-goog-api-key header, never in the URL query string
+                    // (URLs end up in logs, proxies and error reports).
+                    "$root/models/$model:generateContent",
                     buildJsonObject {
                         system?.let {
                             put("systemInstruction", buildJsonObject {
@@ -96,7 +95,7 @@ class AiClient {
                         })
                         put("generationConfig", buildJsonObject { put("maxOutputTokens", maxTokens) })
                     },
-                    emptyMap()
+                    mapOf("x-goog-api-key" to key)
                 )
             }
 
@@ -126,6 +125,22 @@ class AiClient {
                 )
             }
         }
+
+    }
+
+    fun complete(
+        provider: AiProviderEntity,
+        apiKey: String,
+        model: String,
+        prompt: String,
+        system: String? = null,
+        maxTokens: Int = 1500
+    ): AiResult {
+        val started = System.currentTimeMillis()
+        val key = apiKey.trim()
+        if (key.isEmpty()) throw AiException("Missing API key for ${provider.name}")
+
+        val (url, body, headers) = buildRequest(provider, key, model, prompt, system, maxTokens)
 
         val request = Request.Builder()
             .url(url)
@@ -161,9 +176,11 @@ class AiClient {
     }
 
     companion object {
+        const val DEFAULT_GEMINI_MODEL = "gemini-3.5-flash-lite"
+
         val PRESETS = listOf(
             ProviderPreset("OPENAI", "OpenAI", "https://api.openai.com/v1", "gpt-4o-mini,gpt-4o,o4-mini"),
-            ProviderPreset("GEMINI", "Google Gemini", "https://generativelanguage.googleapis.com", "gemini-2.0-flash,gemini-1.5-pro"),
+            ProviderPreset("GEMINI", "Google Gemini", "https://generativelanguage.googleapis.com", "$DEFAULT_GEMINI_MODEL,gemini-2.0-flash,gemini-1.5-pro"),
             ProviderPreset("ANTHROPIC", "Anthropic Claude", "https://api.anthropic.com", "claude-3-5-sonnet-latest,claude-3-5-haiku-latest"),
             ProviderPreset("GROK", "xAI Grok", "https://api.x.ai/v1", "grok-beta,grok-2-latest"),
             ProviderPreset("DEEPSEEK", "DeepSeek", "https://api.deepseek.com/v1", "deepseek-chat,deepseek-reasoner"),

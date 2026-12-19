@@ -205,6 +205,15 @@ object Notifier {
         return notification
     }
 
+    /** Posts an already built notification (used for an extra alarm while another one rings). */
+    fun postNotification(context: Context, id: Int, notification: Notification) = post(context, id, notification)
+
+    /** The currently shown notification with [id], if any. */
+    fun activeNotification(context: Context, id: Int): Notification? = runCatching {
+        context.getSystemService(NotificationManager::class.java).activeNotifications
+            .firstOrNull { it.id == id }?.notification
+    }.getOrNull()
+
     fun cancel(context: Context, id: Int) {
         NotificationManagerCompat.from(context).cancel(id)
     }
@@ -248,7 +257,8 @@ internal fun BroadcastReceiver.runAsync(block: suspend () -> Unit) {
     CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
         try {
             block()
-        } catch (_: Throwable) {
+        } catch (t: Throwable) {
+            android.util.Log.e("RoozanehReceiver", "Background receiver work failed", t)
         } finally {
             pending.finish()
         }

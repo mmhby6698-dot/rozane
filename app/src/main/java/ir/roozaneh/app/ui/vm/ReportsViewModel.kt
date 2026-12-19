@@ -19,6 +19,7 @@ import ir.roozaneh.app.data.local.HabitLogEntity
 import ir.roozaneh.app.data.local.ProjectEntity
 import ir.roozaneh.app.data.local.TagEntity
 import ir.roozaneh.app.data.local.TaskEntity
+import ir.roozaneh.app.data.local.TaskEventEntity
 import ir.roozaneh.app.data.local.TaskTagCrossRef
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -76,7 +77,9 @@ private data class Raw(
     val tags: List<TagEntity>,
     val habits: List<HabitEntity>,
     val logs: List<HabitLogEntity>,
-    val focus: List<FocusSessionEntity>
+    val focus: List<FocusSessionEntity>,
+    val events: List<TaskEventEntity> = emptyList(),
+    val allTasks: List<TaskEntity> = emptyList()
 )
 
 class ReportsViewModel(private val container: AppContainer) : ViewModel() {
@@ -85,12 +88,15 @@ class ReportsViewModel(private val container: AppContainer) : ViewModel() {
     private val stats = container.database.statsDao()
 
     private val raw = combine(
-        stats.observeAllTopLevel(),
+        stats.observeAllTasks(),
+        stats.observeAllEvents(),
         stats.observeTaskTags(),
         container.projects.observe(),
-        container.database.tagDao().observe(),
-        container.habits.observe()
-    ) { tasks, tt, projects, tags, habits -> Raw(tasks, tt, projects, tags, habits, emptyList(), emptyList()) }
+        container.database.tagDao().observe()
+    ) { tasks, events, tt, projects, tags ->
+        Raw(tasks.filter { it.parentId == null }, tt, projects, tags, emptyList(), emptyList(), emptyList(), events, tasks)
+    }
+        .combine(container.habits.observe()) { r, habits -> r.copy(habits = habits) }
         .combine(stats.observeAllHabitLogs()) { r, logs -> r.copy(logs = logs) }
         .combine(stats.observeFocus()) { r, focus -> r.copy(focus = focus) }
 
@@ -111,25 +117,26 @@ class ReportsViewModel(private val container: AppContainer) : ViewModel() {
             TaskFact(t.id, t.projectId, t.priority, t.dueDate, t.createdAt, t.completedAt?.takeIf { t.status == 1 }, t.archived, tagsByTask[t.id].orEmpty())
         }
         val focus = r.focus.map { FocusFact(it.taskId, it.startedAt, it.durationSeconds) }
+        val history = Metrics.completionHistory(r.events, r.allTasks, tagsByTask)
 
         val range = Metrics.range(c.period, today, c.offset, jalali)
         val prevRange = Metrics.range(c.period, today, c.offset - 1, jalali)
         val buckets = Metrics.buckets(c.period, range, jalali)
         val prevBuckets = Metrics.buckets(c.period, prevRange, jalali)
-        val summary = Metrics.summarize(facts, focus, range, today)
-        val previous = Metrics.summarize(facts, focus, prevRange, today)
-        val grid = Metrics.hourWeekday(facts, range)
+        val summary = Metrics.summarize(facts, focus, range, today, completions = history)
+        val previous = Metrics.summarize(facts, focus, prevRange, today, completions = history)
+        val grid = Metrics.hourWeekday(history, range)
 
         val projectById = r.projects.associateBy { it.id }
-        val projectBreak = Metrics.breakdown(facts, range) { listOf(it.projectId ?: -1L) }.map { (id, n) ->
+        val projectBreak = Metrics.breakdown(history, range) { listOf(it.projectId ?: -1L) }.map { (id, n) ->
             val p = projectById[id]
             Named(id, p?.name ?: "", p?.color ?: 0xFF9E9E9E, n)
         }
         val tagById = r.tags.associateBy { it.id }
-        val tagBreak = Metrics.breakdown(facts, range) { it.tagIds }.mapNotNull { (id, n) ->
+        val tagBreak = Metrics.breakdown(history, range) { it.tagIds }.mapNotNull { (id, n) ->
             tagById[id]?.let { Named(id, it.name, it.color, n) }
         }
-        val priorities = Metrics.breakdown(facts, range) { listOf(it.priority) }.sortedByDescending { it.first }
+        val priorities = Metrics.breakdown(history, range) { listOf(it.priority) }.sortedByDescending { it.first }
 
         val bdEnd = minOf(range.end, today)
         val bdRange = DayRange(range.start, maxOf(range.start, bdEnd))
@@ -137,7 +144,7 @@ class ReportsViewModel(private val container: AppContainer) : ViewModel() {
         val (actual, ideal) = Metrics.burndown(bdTasks, bdRange)
 
         val heatEnd = minOf(today, range.end)
-        val taskHeat = Metrics.heatmap(Metrics.completionsByDay(facts), heatEnd, 18, jalali)
+        val taskHeat = Metrics.heatmap(Metrics.completionsByDay(history), heatEnd, 18, jalali)
 
         val habitById = r.habits.associateBy { it.id }
         val logsByHabit = r.logs.groupBy { it.habitId }
@@ -166,10 +173,10 @@ class ReportsViewModel(private val container: AppContainer) : ViewModel() {
             today = today,
             range = range,
             buckets = buckets,
-            trend = Metrics.trend(facts, buckets),
-            previousTrend = Metrics.trend(facts, prevBuckets),
-            hourTrend = Metrics.hourWeekday(facts, range).getOrNull(ir.roozaneh.app.core.Jalali.weekdaySatFirst(range.start))?.toList().orEmpty(),
-            previousHourTrend = Metrics.hourWeekday(facts, prevRange).getOrNull(ir.roozaneh.app.core.Jalali.weekdaySatFirst(prevRange.start))?.toList().orEmpty(),
+            trend = Metrics.trend(history, buckets),
+            previousTrend = Metrics.trend(history, prevBuckets),
+            hourTrend = Metrics.hourWeekday(history, range).getOrNull(ir.roozaneh.app.core.Jalali.weekdaySatFirst(range.start))?.toList().orEmpty(),
+            previousHourTrend = Metrics.hourWeekday(history, prevRange).getOrNull(ir.roozaneh.app.core.Jalali.weekdaySatFirst(prevRange.start))?.toList().orEmpty(),
             focusTrend = Metrics.focusTrend(focus, buckets),
             summary = summary,
             previous = previous,

@@ -129,7 +129,13 @@ object Metrics {
         focus: List<FocusFact>,
         range: DayRange,
         today: Long,
-        zone: ZoneId = ZoneId.systemDefault()
+        zone: ZoneId = ZoneId.systemDefault(),
+        /**
+         * Completion history (see [completionHistory]). When given, "completed" counts,
+         * on-time rate and active days come from it, so they survive deleting or reopening
+         * a task. Due / overdue counts always come from [tasks].
+         */
+        completions: List<TaskFact>? = null
     ): Summary {
         var completed = 0
         var created = 0
@@ -144,6 +150,9 @@ object Metrics {
         tasks.forEach { t ->
             val createdDay = dayOf(t.createdAt, zone)
             if (createdDay in range) created++
+        }
+        (completions ?: tasks).forEach { t ->
+            val createdDay = dayOf(t.createdAt, zone)
             val doneDay = t.completedAt?.let { dayOf(it, zone) }
             if (doneDay != null && doneDay in range) {
                 completed++
@@ -155,17 +164,86 @@ object Metrics {
                     if (doneDay <= t.dueDate) onTime++
                 }
             }
+        }
+        tasks.forEach { t ->
             if (t.dueDate != null && t.dueDate in range && !t.archived) {
                 due++
                 if (t.done) dueDone++
             }
-            if (!t.done && !t.archived && t.dueDate != null && t.dueDate < today && t.dueDate >= range.start) overdue++
+        }
+        // Overdue = open tasks whose due date has passed as of the end of the reported
+        // period (or today for the current period), including tasks due before the period.
+        val overdueAsOf = if (range.end >= today) today else range.end + 1
+        tasks.forEach { t ->
+            if (!t.done && !t.archived && t.dueDate != null && t.dueDate < overdueAsOf) overdue++
         }
         val focusSeconds = focus.filter { dayOf(it.startedAt, zone) in range }.sumOf { it.seconds }
         return Summary(
             completed, created, due, dueDone, withDue, onTime, overdue,
             focusSeconds / 60, active.size, if (leadCount == 0) null else leadSum / leadCount
         )
+    }
+
+    /**
+     * One [TaskFact] per recorded completion (COMPLETED event in `task_events`), plus the
+     * current completion of tasks that have no completion event at all (e.g. restored from
+     * a backup, which does not carry history). Deleted tasks keep their history: their
+     * project / due date come from the event and their creation time from the CREATED event.
+     * Subtasks are excluded, matching the top-level task list the reports use. A completion
+     * stays counted if the task is deleted later; one undone by a REOPENED event is dropped.
+     */
+    fun completionHistory(
+        events: List<ir.roozaneh.app.data.local.TaskEventEntity>,
+        allTasks: List<ir.roozaneh.app.data.local.TaskEntity>,
+        tagIdsByTask: Map<Long, List<Long>> = emptyMap()
+    ): List<TaskFact> {
+        val byId = allTasks.associateBy { it.id }
+        val createdAt = HashMap<Long, Long>()
+        val completedEventIds = HashSet<Long>()
+        events.forEach { e ->
+            if (e.type == ir.roozaneh.app.data.local.TaskEventType.CREATED) {
+                createdAt[e.taskId] = minOf(createdAt[e.taskId] ?: e.at, e.at)
+            }
+            if (e.type == ir.roozaneh.app.data.local.TaskEventType.COMPLETED) completedEventIds += e.taskId
+        }
+        // A REOPENED event undoes the latest still-standing completion of that task, so an
+        // undone completion (tap by mistake, undo) is not counted.
+        val undone = HashSet<ir.roozaneh.app.data.local.TaskEventEntity>()
+        val standing = HashMap<Long, ArrayDeque<ir.roozaneh.app.data.local.TaskEventEntity>>()
+        events.sortedBy { it.at }.forEach { e ->
+            when (e.type) {
+                ir.roozaneh.app.data.local.TaskEventType.COMPLETED ->
+                    standing.getOrPut(e.taskId) { ArrayDeque() }.addLast(e)
+                ir.roozaneh.app.data.local.TaskEventType.REOPENED ->
+                    standing[e.taskId]?.removeLastOrNull()?.let { undone += it }
+            }
+        }
+        val out = ArrayList<TaskFact>()
+        events.forEach { e ->
+            if (e.type != ir.roozaneh.app.data.local.TaskEventType.COMPLETED) return@forEach
+            if (e in undone) return@forEach
+            val task = byId[e.taskId]
+            if (task != null && task.parentId != null) return@forEach
+            out += TaskFact(
+                id = e.taskId,
+                projectId = task?.projectId ?: e.projectId,
+                priority = task?.priority ?: 1,
+                dueDate = e.dueDate ?: task?.dueDate,
+                createdAt = task?.createdAt ?: createdAt[e.taskId] ?: e.at,
+                completedAt = e.at,
+                archived = false,
+                tagIds = tagIdsByTask[e.taskId].orEmpty()
+            )
+        }
+        allTasks.forEach { t ->
+            if (t.parentId == null && t.status == 1 && t.completedAt != null && t.id !in completedEventIds) {
+                out += TaskFact(
+                    t.id, t.projectId, t.priority, t.dueDate, t.createdAt, t.completedAt, t.archived,
+                    tagIdsByTask[t.id].orEmpty()
+                )
+            }
+        }
+        return out
     }
 
     /** Completed tasks per bucket. */

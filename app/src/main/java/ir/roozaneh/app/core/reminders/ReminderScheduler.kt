@@ -143,7 +143,25 @@ class ReminderScheduler(private val context: Context) {
         const val EXTRA_TITLE = "extra_title"
         const val EXTRA_BODY = "extra_body"
 
-        fun nextOccurrence(dueDate: Long, recurrence: Int): Long {
+        /**
+         * Next due date (epoch day) of a recurring task. Monthly (3) and yearly (4) recurrence
+         * follow the Jalali calendar when [jalali] is true: e.g. the 31st of a 31-day Jalali
+         * month moves to the 30th, and 30 Esfand of a leap year moves to 29 Esfand.
+         */
+        fun nextOccurrence(dueDate: Long, recurrence: Int, jalali: Boolean = true): Long {
+            if (jalali && (recurrence == 3 || recurrence == 4)) {
+                val j = ir.roozaneh.app.core.Jalali.fromEpochDay(dueDate)
+                var jy = j[0]
+                var jm = j[1]
+                if (recurrence == 3) {
+                    jm++
+                    if (jm > 12) { jm = 1; jy++ }
+                } else {
+                    jy++
+                }
+                val jd = minOf(j[2], ir.roozaneh.app.core.Jalali.monthLength(jy, jm))
+                return ir.roozaneh.app.core.Jalali.toEpochDay(jy, jm, jd)
+            }
             val base = java.time.LocalDate.ofEpochDay(dueDate)
             val next = when (recurrence) {
                 1 -> base.plusDays(1)

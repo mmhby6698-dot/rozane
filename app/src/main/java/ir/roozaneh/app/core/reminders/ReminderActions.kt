@@ -27,7 +27,26 @@ object ReminderActions {
     /** Validates and consumes the alarm (clears remindAt, arms the next habit). False = don't ring. */
     suspend fun shouldPresent(context: Context, intent: Intent): Boolean = prepareFire(context, intent) != null
 
-    private suspend fun prepareFire(context: Context, intent: Intent): PreparedFire? {
+    /**
+     * Validates a task alarm and consumes it (clears remindAt). Returns null when it must not
+     * ring. With in-app notifications disabled the reminder is NOT consumed, so it stays pending.
+     */
+    internal suspend fun consumeTaskReminder(
+        dao: ir.roozaneh.app.data.local.TaskDao,
+        id: Long,
+        scheduledAt: Long,
+        notificationsEnabled: Boolean
+    ): ir.roozaneh.app.data.local.TaskEntity? {
+        val task = dao.getPlain(id) ?: return null
+        if (task.status != 0 || task.archived) return null
+        val pending = task.remindAt ?: return null
+        if (scheduledAt != 0L && abs(pending - scheduledAt) > 60_000) return null
+        if (!notificationsEnabled) return null
+        dao.setRemindAt(id, null)
+        return task
+    }
+
+    internal suspend fun prepareFire(context: Context, intent: Intent): PreparedFire? {
         val app = context as? RoozanehApp ?: (context.applicationContext as? RoozanehApp) ?: return null
         val container = app.container
         val kind = intent.getStringExtra(ReminderScheduler.EXTRA_KIND) ?: return null
@@ -42,12 +61,7 @@ object ReminderActions {
 
         return when (kind) {
             ReminderScheduler.KIND_TASK -> {
-                val task = container.database.taskDao().getPlain(id) ?: return null
-                if (task.status != 0 || task.archived) return null
-                val pending = task.remindAt ?: return null
-                if (scheduledAt != 0L && abs(pending - scheduledAt) > 60_000) return null
-                container.database.taskDao().setRemindAt(id, null)
-                if (!settings.notificationsEnabled) return null
+                val task = consumeTaskReminder(container.database.taskDao(), id, scheduledAt, settings.notificationsEnabled) ?: return null
                 val text = buildString {
                     task.dueMinutes?.let { append(ir.roozaneh.app.core.DateFormatting.time(it, persian)) }
                     if (task.notes.isNotBlank()) {

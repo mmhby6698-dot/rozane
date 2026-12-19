@@ -66,9 +66,11 @@ app/build/outputs/apk/debug/app-debug.apk
 echo 'sdk.dir=/path/to/Android/Sdk' > local.properties
 
 ./gradlew :app:assembleDebug      # APK دیباگ
-./gradlew :app:assembleRelease    # APK امضاشده (کلید در app/roozaneh-release.jks)
+./gradlew :app:assembleRelease    # APK امضاشده (اطلاعات امضا از local.properties یا متغیرهای محیطی خوانده می‌شود)
 ./gradlew :app:testDebugUnitTest  # تست‌های واحد (تقویم جلالی و پارسر AI)
 ```
+
+امضای نسخه‌ی release با چهار مقدار `ROOZANEH_STORE_FILE`، `ROOZANEH_STORE_PASSWORD`، `ROOZANEH_KEY_ALIAS` و `ROOZANEH_KEY_PASSWORD` انجام می‌شود که یا در `local.properties` نوشته می‌شوند یا به‌صورت متغیر محیطی داده می‌شوند. هیچ فایل کلید یا رمزی داخل مخزن نیست. اگر این مقادیر داده نشوند، نسخه‌ی release با کلید debug امضا می‌شود.
 
 اگر دسترسی به `dl.google.com` محدود است، مخزن‌های Aliyun در `settings.gradle.kts` از قبل تنظیم شده‌اند.
 

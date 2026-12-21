@@ -218,6 +218,35 @@ class TaskRepository(
     }
 
     /** Snoozes a reminder to [atMillis] without changing the task's configuration. */
+    /** Postpones a task's due date by +1 day (from dueDate or today), with Undo. */
+    suspend fun postponeOneDay(task: TaskEntity) {
+        val current = taskDao.getPlain(task.id) ?: return
+        val prevDue = current.dueDate
+        val prevRemind = current.remindAt
+        val baseDay = prevDue ?: java.time.LocalDate.now().toEpochDay()
+        val newDay = baseDay + 1L
+        val newRemind = if (current.status == 0 && !current.archived) {
+            ReminderMath.upcoming(newDay, current.dueMinutes, current.reminderOffset, System.currentTimeMillis())
+        } else null
+        val updated = current.copy(dueDate = newDay, remindAt = newRemind)
+        taskDao.update(updated)
+        arm(updated)
+        log(updated, ir.roozaneh.app.data.local.TaskEventType.RESCHEDULED)
+        WidgetUpdater.requestUpdate(context)
+        ir.roozaneh.app.core.UndoBus.post(
+            ir.roozaneh.app.core.UndoEvent(
+                "«${current.title}» به فردا موکول شد",
+                "“${current.title}” postponed +1 day"
+            ) {
+                val latest = taskDao.getPlain(current.id) ?: return@UndoEvent
+                val reverted = latest.copy(dueDate = prevDue, remindAt = prevRemind)
+                taskDao.update(reverted)
+                arm(reverted)
+                WidgetUpdater.requestUpdate(context)
+            }
+        )
+    }
+
     suspend fun snooze(taskId: Long, atMillis: Long) {
         val task = taskDao.getPlain(taskId) ?: return
         if (task.status != 0 || task.archived) return

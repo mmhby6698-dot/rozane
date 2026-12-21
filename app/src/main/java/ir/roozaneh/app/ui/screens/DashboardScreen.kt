@@ -154,13 +154,20 @@ fun DashboardScreen(
         } else {
             items(todayTasks, key = { it.task.id }) { item ->
                 val project = item.task.projectId?.let { projectMap[it] }
-                CompactTodayTask(
-                    item = item,
+                ir.roozaneh.app.ui.components.SwipeableTaskRow(
+                    done = item.task.status == 1,
                     persian = persian,
-                    onClick = { onOpenTask(item.task.id) },
                     onToggle = { vm.toggleTask(item) },
-                    projectName = project?.name
-                )
+                    onPostpone = { vm.postponeTask(item) }
+                ) {
+                    CompactTodayTask(
+                        item = item,
+                        persian = persian,
+                        onClick = { onOpenTask(item.task.id) },
+                        onToggle = { vm.toggleTask(item) },
+                        projectName = project?.name
+                    )
+                }
             }
         }
 

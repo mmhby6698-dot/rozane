@@ -261,19 +261,27 @@ fun TasksScreen(
             ) {
                 items(tasks, key = { it.task.id }) { item ->
                     val project = item.task.projectId?.let { projectMap[it] }
-                    TaskCard(
+                    ir.roozaneh.app.ui.components.SwipeableTaskRow(
                         modifier = Modifier.animateItem(),
-                        item = item,
+                        done = item.task.status == 1,
                         persian = persian,
-                        calendarJalali = settings.calendarJalali,
-                        onClick = { onOpenTask(item.task.id) },
+                        enabled = selection.isEmpty(),
                         onToggle = { vm.toggleDone(item) },
-                        onLongClick = { vm.toggleSelect(item.task.id) },
-                        selected = item.task.id in selection,
-                        selectionMode = selection.isNotEmpty(),
-                        projectName = project?.name,
-                        projectColor = project?.color
-                    )
+                        onPostpone = { vm.postponeTask(item) }
+                    ) {
+                        TaskCard(
+                            item = item,
+                            persian = persian,
+                            calendarJalali = settings.calendarJalali,
+                            onClick = { onOpenTask(item.task.id) },
+                            onToggle = { vm.toggleDone(item) },
+                            onLongClick = { vm.toggleSelect(item.task.id) },
+                            selected = item.task.id in selection,
+                            selectionMode = selection.isNotEmpty(),
+                            projectName = project?.name,
+                            projectColor = project?.color
+                        )
+                    }
                 }
                 if (archived) {
                     item {

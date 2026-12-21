@@ -65,6 +65,10 @@ class DashboardViewModel(private val container: AppContainer) : ViewModel() {
         }
     }
 
+    fun postponeTask(item: TaskWithTags) {
+        viewModelScope.launch { container.tasks.postponeOneDay(item.task) }
+    }
+
     fun toggleHabit(habit: HabitEntity) {
         viewModelScope.launch {
             container.habits.toggle(habit.id, today, habit.targetPerDay)
@@ -144,6 +148,10 @@ class TasksViewModel(private val container: AppContainer) : ViewModel() {
 
     fun toggleDone(item: TaskWithTags) {
         viewModelScope.launch { container.tasks.setDone(item.task, item.task.status == 0) }
+    }
+
+    fun postponeTask(item: TaskWithTags) {
+        viewModelScope.launch { container.tasks.postponeOneDay(item.task) }
     }
 
     fun completeSelected(done: Boolean) {

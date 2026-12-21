@@ -112,4 +112,22 @@ class UpgradesTest {
             db.close()
         }
     }
+
+    @Test
+    fun postponeOneDayShiftsDueDateByOneDay() = runTest {
+        val ctx = ApplicationProvider.getApplicationContext<Context>()
+        val db = Room.inMemoryDatabaseBuilder(ctx, AppDatabase::class.java).allowMainThreadQueries().build()
+        try {
+            val repo = ir.roozaneh.app.data.repository.TaskRepository(
+                ctx, db, ir.roozaneh.app.core.reminders.ReminderScheduler(ctx)
+            )
+            val id = db.taskDao().upsert(TaskEntity(title = "Postpone me", dueDate = 20_000L))
+            val task = db.taskDao().getPlain(id)!!
+            repo.postponeOneDay(task)
+            val updated = db.taskDao().getPlain(id)!!
+            assertEquals(20_001L, updated.dueDate)
+        } finally {
+            db.close()
+        }
+    }
 }

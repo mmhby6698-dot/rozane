@@ -1,6 +1,5 @@
 package ir.roozaneh.app.ui.screens
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -9,25 +8,23 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
+import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.BarChart
-import androidx.compose.material.icons.outlined.ViewKanban
-import androidx.compose.material.icons.outlined.GridView
-import androidx.compose.material.icons.outlined.Timer
-import androidx.compose.material.icons.outlined.ChevronLeft
-import androidx.compose.material.icons.outlined.ChevronRight
 import androidx.compose.material.icons.outlined.Description
 import androidx.compose.material.icons.outlined.FolderOpen
+import androidx.compose.material.icons.outlined.GridView
 import androidx.compose.material.icons.outlined.NotificationsActive
-import androidx.compose.material.icons.outlined.Link
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material.icons.outlined.Timer
+import androidx.compose.material.icons.outlined.ViewKanban
 import androidx.compose.material.icons.outlined.Widgets
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -66,7 +63,7 @@ fun MoreScreen(
 ) {
     LazyColumn(
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 96.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+        verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         item {
             Card(
@@ -85,7 +82,7 @@ fun MoreScreen(
                     Spacer(Modifier.width(12.dp))
                     Column {
                         Text(
-                            t(persian, "همه ماژول‌ها", "All modules"),
+                            t(persian, "همه ابزارها", "All tools"),
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.onPrimaryContainer
@@ -93,8 +90,8 @@ fun MoreScreen(
                         Text(
                             t(
                                 persian,
-                                "پروژه‌ها، گزارش‌ها، قالب‌ها، جست‌وجو و یادآوری‌ها",
-                                "Projects, reports, templates, search and reminders"
+                                "برنامه‌ریزی، تمرکز، هوش مصنوعی و تنظیمات",
+                                "Planning, focus, AI and settings"
                             ),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f)
@@ -104,7 +101,8 @@ fun MoreScreen(
             }
         }
 
-        item { SectionTitle(t(persian, "کار و برنامه‌ریزی", "Work & planning")) }
+        // Group 1: Planning
+        item { SectionTitle(t(persian, "برنامه‌ریزی", "Planning")) }
 
         item {
             MoreRow(
@@ -112,40 +110,7 @@ fun MoreScreen(
                 tint = Violet,
                 title = t(persian, "پروژه‌ها", "Projects"),
                 subtitle = t(persian, "گروه‌بندی کارها و پیشرفت هر پروژه", "Group tasks and track progress per project"),
-                persian = persian,
                 onClick = onProjects
-            )
-        }
-        item {
-            MoreRow(
-                icon = Icons.Outlined.Description,
-                tint = Mint,
-                title = t(persian, "قالب‌ها", "Templates"),
-                subtitle = t(persian, "شروع سریع از قالب‌های آماده یا پروژه‌های خودت", "Start fast from built-ins or your own projects"),
-                persian = persian,
-                onClick = onTemplates
-            )
-        }
-        item {
-            MoreRow(
-                icon = Icons.Outlined.Search,
-                tint = Amber,
-                title = t(persian, "جست‌وجو و آرشیو", "Search & archive"),
-                subtitle = t(persian, "یافتن کارها، بازیابی و پاک‌سازی آرشیو", "Find tasks, restore and purge the archive"),
-                persian = persian,
-                onClick = onSearch
-            )
-        }
-
-        item { SectionTitle(t(persian, "بهره‌وری", "Productivity")) }
-        item {
-            MoreRow(
-                icon = Icons.Outlined.Timer,
-                tint = Coral,
-                title = t(persian, "تایمر تمرکز (پومودورو)", "Focus timer (Pomodoro)"),
-                subtitle = t(persian, "تمرکز روی یک کار، با ثبت زمان در گزارش‌ها", "Focus on a task; time goes into Reports"),
-                persian = persian,
-                onClick = onFocus
             )
         }
         item {
@@ -154,7 +119,6 @@ fun MoreScreen(
                 tint = Violet,
                 title = t(persian, "ماتریس آیزنهاور", "Eisenhower matrix"),
                 subtitle = t(persian, "فوری/مهم — تصمیم بگیر چه کاری اول", "Urgent vs important — decide what comes first"),
-                persian = persian,
                 onClick = onMatrix
             )
         }
@@ -164,20 +128,55 @@ fun MoreScreen(
                 tint = Mint,
                 title = t(persian, "برد کانبان", "Kanban board"),
                 subtitle = t(persian, "انجام‌نشده، در حال انجام، انجام‌شده برای هر پروژه", "To do, doing, done per project"),
-                persian = persian,
                 onClick = onBoard
             )
         }
+        item {
+            MoreRow(
+                icon = Icons.Outlined.Description,
+                tint = Mint,
+                title = t(persian, "قالب‌ها", "Templates"),
+                subtitle = t(persian, "شروع سریع از قالب‌های آماده یا پروژه‌های خودت", "Start fast from built-ins or your own projects"),
+                onClick = onTemplates
+            )
+        }
+        item {
+            MoreRow(
+                icon = Icons.Outlined.Search,
+                tint = Amber,
+                title = t(persian, "جست‌وجو و آرشیو", "Search & archive"),
+                subtitle = t(persian, "یافتن کارها، بازیابی و پاک‌سازی آرشیو", "Find tasks, restore and purge the archive"),
+                onClick = onSearch
+            )
+        }
 
-        item { SectionTitle(t(persian, "پیگیری", "Tracking")) }
+        // Group 2: Tools & Settings
+        item { SectionTitle(t(persian, "ابزارها و تنظیمات", "Tools & settings")) }
 
+        item {
+            MoreRow(
+                icon = Icons.Outlined.Timer,
+                tint = Coral,
+                title = t(persian, "تایمر تمرکز (پومودورو)", "Focus timer (Pomodoro)"),
+                subtitle = t(persian, "تمرکز روی یک کار، با ثبت زمان در گزارش‌ها", "Focus on a task; time goes into Reports"),
+                onClick = onFocus
+            )
+        }
+        item {
+            MoreRow(
+                icon = Icons.Outlined.AutoAwesome,
+                tint = Violet,
+                title = t(persian, "مرکز هوش مصنوعی", "AI Hub"),
+                subtitle = t(persian, "دستیار هوشمند، چیدن برنامه روز و اتصال مدل‌ها", "Smart assistant, daily planning and AI providers"),
+                onClick = onAiAccess
+            )
+        }
         item {
             MoreRow(
                 icon = Icons.Outlined.BarChart,
                 tint = Coral,
                 title = t(persian, "نمودار پیشرفت", "Progress charts"),
                 subtitle = t(persian, "روند، نقشه حرارتی، عادت‌ها و تفکیک پروژه‌ها", "Trends, heatmaps, habits and project breakdowns"),
-                persian = persian,
                 onClick = onReports
             )
         }
@@ -185,35 +184,17 @@ fun MoreScreen(
             MoreRow(
                 icon = Icons.Outlined.NotificationsActive,
                 tint = Amber,
-                title = t(persian, "یادآوری‌ها", "Reminders"),
+                title = t(persian, "یادآوری‌ها و آلارم", "Reminders & alarms"),
                 subtitle = t(persian, "زمان‌بندی‌های آینده و وضعیت دسترسی اعلان", "Upcoming alarms and notification permission state"),
-                persian = persian,
                 onClick = onReminders
             )
         }
-
-        item { SectionTitle(t(persian, "هوش مصنوعی", "AI")) }
-
-        item {
-            MoreRow(
-                icon = Icons.Outlined.Link,
-                tint = Violet,
-                title = t(persian, "اتصال به AI", "Connect to AI"),
-                subtitle = t(persian, "یک لینک موقت بساز تا AI بتواند زنده با اپ کار کند", "Generate a temporary link so AI can work with the app live"),
-                persian = persian,
-                onClick = onAiAccess
-            )
-        }
-
-        item { SectionTitle(t(persian, "تنظیمات", "Settings")) }
-
         item {
             MoreRow(
                 icon = Icons.Outlined.Settings,
                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
                 title = t(persian, "تنظیمات", "Settings"),
                 subtitle = t(persian, "ظاهر، زبان، امنیت، اعلان‌ها و پشتیبان‌گیری", "Appearance, language, security, notifications and backup"),
-                persian = persian,
                 onClick = onSettings
             )
         }
@@ -239,7 +220,6 @@ private fun MoreRow(
     tint: Color,
     title: String,
     subtitle: String,
-    persian: Boolean,
     onClick: () -> Unit
 ) {
     Card(
@@ -274,7 +254,7 @@ private fun MoreRow(
             }
             Spacer(Modifier.width(8.dp))
             Icon(
-                if (persian) Icons.Outlined.ChevronLeft else Icons.Outlined.ChevronRight,
+                Icons.AutoMirrored.Rounded.KeyboardArrowRight,
                 contentDescription = null,
                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.size(20.dp)

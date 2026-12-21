@@ -32,6 +32,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.AssistChipDefaults
@@ -356,5 +357,102 @@ fun SimpleBars(values: List<Float>, labels: List<String>, modifier: Modifier = M
                 Text(text = if (index % 2 == 0) label else "", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
             }
         }
+    }
+}
+
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
+@Composable
+fun SwipeableTaskRow(
+    done: Boolean,
+    persian: Boolean,
+    onToggle: () -> Unit,
+    onPostpone: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    content: @Composable () -> Unit
+) {
+    if (!enabled) {
+        Box(modifier) { content() }
+        return
+    }
+    val haptics = androidx.compose.ui.platform.LocalHapticFeedback.current
+    val dismissState = androidx.compose.material3.rememberSwipeToDismissBoxState(
+        confirmValueChange = { value ->
+            when (value) {
+                androidx.compose.material3.SwipeToDismissBoxValue.StartToEnd -> {
+                    haptics.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
+                    onToggle()
+                    false
+                }
+                androidx.compose.material3.SwipeToDismissBoxValue.EndToStart -> {
+                    haptics.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
+                    onPostpone()
+                    false
+                }
+                androidx.compose.material3.SwipeToDismissBoxValue.Settled -> false
+            }
+        },
+        positionalThreshold = { it * 0.35f }
+    )
+    androidx.compose.material3.SwipeToDismissBox(
+        state = dismissState,
+        modifier = modifier,
+        backgroundContent = {
+            val dir = dismissState.dismissDirection
+            val bgColor by animateColorAsState(
+                when (dir) {
+                    androidx.compose.material3.SwipeToDismissBoxValue.StartToEnd -> Mint.copy(alpha = 0.22f)
+                    androidx.compose.material3.SwipeToDismissBoxValue.EndToStart -> Amber.copy(alpha = 0.22f)
+                    else -> Color.Transparent
+                },
+                label = "swipeBg"
+            )
+            val alignment = when (dir) {
+                androidx.compose.material3.SwipeToDismissBoxValue.StartToEnd -> Alignment.CenterStart
+                androidx.compose.material3.SwipeToDismissBoxValue.EndToStart -> Alignment.CenterEnd
+                else -> Alignment.Center
+            }
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .fillMaxHeight()
+                    .clip(RoundedCornerShape(18.dp))
+                    .background(bgColor)
+                    .padding(horizontal = 20.dp),
+                contentAlignment = alignment
+            ) {
+                if (dir == androidx.compose.material3.SwipeToDismissBoxValue.StartToEnd) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Icon(
+                            Icons.Filled.Check,
+                            contentDescription = t(persian, if (done) "باز کردن" else "انجام شد", if (done) "Reopen" else "Complete"),
+                            tint = Mint
+                        )
+                        Text(
+                            t(persian, if (done) "باز کردن" else "انجام شد", if (done) "Reopen" else "Done"),
+                            style = MaterialTheme.typography.labelLarge,
+                            color = Mint,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                } else if (dir == androidx.compose.material3.SwipeToDismissBoxValue.EndToStart) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text(
+                            t(persian, "فردا", "+1 day"),
+                            style = MaterialTheme.typography.labelLarge,
+                            color = Amber,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Icon(
+                            Icons.Outlined.Schedule,
+                            contentDescription = t(persian, "موکول به فردا", "Postpone to tomorrow"),
+                            tint = Amber
+                        )
+                    }
+                }
+            }
+        }
+    ) {
+        content()
     }
 }

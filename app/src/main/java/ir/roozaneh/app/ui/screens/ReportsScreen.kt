@@ -95,7 +95,9 @@ fun ReportsScreen(container: AppContainer, persian: Boolean) {
     val heatLabels = if (persian) WEEK_FA else if (satFirst) WEEK_EN_SAT else WEEK_EN_MON
 
     var chartFocus by remember { mutableStateOf("overview") }
-    fun show(id: String) = chartFocus == "overview" || chartFocus == id
+    var detailsExpanded by remember { mutableStateOf(false) }
+    fun show(id: String) = chartFocus == id || (chartFocus == "overview" && detailsExpanded)
+    fun showTop(id: String) = chartFocus == "overview" || chartFocus == id
 
     LazyColumn(
         contentPadding = PaddingValues(16.dp),
@@ -174,7 +176,7 @@ fun ReportsScreen(container: AppContainer, persian: Boolean) {
             }
         }
 
-        if (show("overview")) item {
+        if (showTop("overview")) item {
             ir.roozaneh.app.ui.theme.HeroHeader(Modifier.fillMaxWidth()) {
                 Text(title, style = MaterialTheme.typography.labelLarge, color = ir.roozaneh.app.ui.theme.heroContentColor().copy(alpha = 0.85f))
                 Row(verticalAlignment = Alignment.Bottom) {
@@ -192,7 +194,7 @@ fun ReportsScreen(container: AppContainer, persian: Boolean) {
             }
         }
 
-        if (show("overview")) item {
+        if (showTop("overview")) item {
             ChartCard(t(persian, "مرور و بینش‌ها", "Review & insights"), null) {
                 ui.insights.forEach { ins ->
                     Row(Modifier.padding(vertical = 5.dp), verticalAlignment = Alignment.Top) {
@@ -215,7 +217,7 @@ fun ReportsScreen(container: AppContainer, persian: Boolean) {
             }
         }
 
-        if (show("overview") || show("trend")) item {
+        if (showTop("overview") || showTop("trend")) item {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     Kpi(t(persian, "انجام‌شده", "Completed"), PersianText.number(s.completed, persian), Metrics.delta(s.completed, p.completed), persian, Mint, Modifier.weight(1f))
@@ -225,15 +227,17 @@ fun ReportsScreen(container: AppContainer, persian: Boolean) {
                     Kpi(t(persian, "انجام به‌موقع", "On-time"), pct(s.onTimeRate, persian), diff(s.onTimeRate, p.onTimeRate), persian, Amber, Modifier.weight(1f), points = true)
                     Kpi(t(persian, "تمرکز (دقیقه)", "Focus (min)"), PersianText.number(s.focusMinutes, persian), Metrics.delta(s.focusMinutes, p.focusMinutes), persian, Violet, Modifier.weight(1f))
                 }
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Kpi(t(persian, "ایجادشده", "Created"), PersianText.number(s.created, persian), Metrics.delta(s.created, p.created), persian, Mint, Modifier.weight(1f), goodWhenUp = null)
-                    Kpi(t(persian, "روز فعال", "Active days"), PersianText.number(s.activeDays, persian), Metrics.delta(s.activeDays, p.activeDays), persian, Amber, Modifier.weight(1f))
-                    Kpi(t(persian, "عقب‌افتاده", "Overdue"), PersianText.number(s.overdueOpen, persian), null, persian, Coral, Modifier.weight(1f))
+                if (detailsExpanded || chartFocus != "overview") {
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Kpi(t(persian, "ایجادشده", "Created"), PersianText.number(s.created, persian), Metrics.delta(s.created, p.created), persian, Mint, Modifier.weight(1f), goodWhenUp = null)
+                        Kpi(t(persian, "روز فعال", "Active days"), PersianText.number(s.activeDays, persian), Metrics.delta(s.activeDays, p.activeDays), persian, Amber, Modifier.weight(1f))
+                        Kpi(t(persian, "عقب‌افتاده", "Overdue"), PersianText.number(s.overdueOpen, persian), null, persian, Coral, Modifier.weight(1f))
+                    }
                 }
             }
         }
 
-        if (show("trend") || show("overview")) item {
+        if (showTop("trend") || showTop("overview")) item {
             ChartCard(t(persian, "روند انجام کارها", "Completion trend"), t(persian, "خط‌چین: دوره قبل · برای جزئیات لمس کنید", "Dashed: previous period · tap for details")) {
                 val dayMode = period == Period.DAY
                 val trendValues = if (dayMode) ui.hourTrend else ui.trend
@@ -241,6 +245,14 @@ fun ReportsScreen(container: AppContainer, persian: Boolean) {
                 val trendLabels = if (dayMode) (0..23).map { PersianText.number(it, persian) } else labels
                 TrendChart(trendValues, prevValues, trendLabels, persian, color = MaterialTheme.colorScheme.primary, height = 220.dp)
             }
+        }
+
+        if (chartFocus == "overview") item {
+            DetailedChartsToggle(
+                expanded = detailsExpanded,
+                persian = persian,
+                onToggle = { detailsExpanded = !detailsExpanded }
+            )
         }
 
         if (show("heat")) item {

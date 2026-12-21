@@ -139,7 +139,7 @@ fun TaskEditorSheet(
                     }
                 }
                 IconButton(onClick = onDismiss) {
-                    Icon(Icons.Outlined.Close, contentDescription = null)
+                    Icon(Icons.Outlined.Close, contentDescription = t(persian, "بستن", "Close"))
                 }
             }
 
@@ -162,13 +162,23 @@ fun TaskEditorSheet(
                 ) {
                     AssistChip(onClick = { showDate = true }, leadingIcon = { Icon(Icons.Outlined.CalendarMonth, null, Modifier.size(16.dp)) },
                         label = { Text(state.dueDate?.let { DateFormatting.full(it, persian, settings.calendarJalali) } ?: t(persian, "تاریخ", "Date"), maxLines = 1) })
-                    AssistChip(onClick = { if (state.dueDate == null) showDate = true else showTime = true }, leadingIcon = { Icon(Icons.Outlined.Schedule, null, Modifier.size(16.dp)) },
+                    AssistChip(onClick = {
+                        if (state.dueDate == null) vm.setDueDate(java.time.LocalDate.now().toEpochDay())
+                        showTime = true
+                    }, leadingIcon = { Icon(Icons.Outlined.Schedule, null, Modifier.size(16.dp)) },
                         label = { Text(state.dueMinutes?.let { DateFormatting.time(it, persian) } ?: t(persian, "ساعت", "Time")) })
-                    AssistChip(onClick = { detailsOpen = true }, leadingIcon = { Icon(Icons.Outlined.Flag, null, Modifier.size(16.dp)) },
-                        label = { Text(priorityLabel(state.priority, persian)) })
                     AssistChip(onClick = { detailsOpen = true }, leadingIcon = { Icon(Icons.Outlined.Folder, null, Modifier.size(16.dp)) },
                         label = { Text(state.projects.firstOrNull { it.id == state.projectId }?.name ?: t(persian, "پروژه", "Project"), maxLines = 1) })
                 }
+                QuickTimePresetsRow(persian = persian) { day, minutes ->
+                    vm.setDueDate(day)
+                    vm.setTime(minutes)
+                }
+                InlinePriorityRow(
+                    selectedPriority = state.priority,
+                    persian = persian,
+                    onSelect = vm::setPriority
+                )
                 TextButton(onClick = { detailsOpen = !detailsOpen }, modifier = Modifier.fillMaxWidth()) {
                     Icon(if (detailsOpen) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore, null)
                     Spacer(Modifier.width(6.dp))

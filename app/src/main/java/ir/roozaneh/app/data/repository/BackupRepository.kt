@@ -8,6 +8,8 @@ import androidx.room.withTransaction
 import ir.roozaneh.app.data.local.AiLogEntity
 import ir.roozaneh.app.data.local.AppDatabase
 import ir.roozaneh.app.data.local.ChecklistItemEntity
+import ir.roozaneh.app.data.local.FocusSessionEntity
+import ir.roozaneh.app.data.local.TaskEventEntity
 import ir.roozaneh.app.data.local.HabitEntity
 import ir.roozaneh.app.data.local.HabitLogEntity
 import ir.roozaneh.app.data.local.ProjectEntity
@@ -17,6 +19,8 @@ import ir.roozaneh.app.data.local.TemplateEntity
 import ir.roozaneh.app.widget.WidgetUpdater
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import java.security.MessageDigest
 
 @Serializable
@@ -84,14 +88,33 @@ data class BackupTemplate(
 )
 
 @Serializable
+data class BackupTaskEvent(
+    val taskRef: Long,
+    val type: Int,
+    val at: Long,
+    val projectRef: Long? = null,
+    val dueDate: Long? = null
+)
+
+@Serializable
+data class BackupFocusSession(
+    val taskRef: Long? = null,
+    val startedAt: Long,
+    val durationSeconds: Int,
+    val completed: Boolean = true
+)
+
+@Serializable
 data class BackupFile(
-    val schema: Int = 2,
+    val schema: Int = 3,
     val app: String = "roozaneh",
     val createdAt: Long = System.currentTimeMillis(),
     val projects: List<BackupProject> = emptyList(),
     val tasks: List<BackupTask> = emptyList(),
     val habits: List<BackupHabit> = emptyList(),
     val templates: List<BackupTemplate> = emptyList(),
+    val taskEvents: List<BackupTaskEvent> = emptyList(),
+    val focusSessions: List<BackupFocusSession> = emptyList(),
     val checksum: String = ""
 )
 
@@ -135,6 +158,8 @@ class BackupRepository(
         val templates = db.templateDao().getAll()
         val checklist = db.checklistDao().all().groupBy { it.taskId }
         val tags = db.tagDao().getAll().associateBy { it.id }
+        val events = db.statsDao().allEvents()
+        val focusSessions = db.statsDao().allFocus()
         val backup = BackupFile(
             projects = projects.map {
                 BackupProject(it.id, it.name, it.description, it.color, it.archived, it.icon, it.sortOrder)
@@ -174,6 +199,12 @@ class BackupRepository(
             },
             templates = templates.filter { !it.builtIn }.map {
                 BackupTemplate(it.title, it.description, it.category, it.builtIn, it.payload)
+            },
+            taskEvents = events.map {
+                BackupTaskEvent(it.taskId, it.type, it.at, it.projectId, it.dueDate)
+            },
+            focusSessions = focusSessions.map {
+                BackupFocusSession(it.taskId, it.startedAt, it.durationSeconds, it.completed)
             }
         )
         val withoutChecksum = json.encodeToString(BackupFile.serializer(), backup.copy(checksum = ""))
@@ -192,7 +223,17 @@ class BackupRepository(
         val expected = parsed.checksum
         if (expected.isNotEmpty()) {
             val encoded = json.encodeToString(BackupFile.serializer(), parsed.copy(checksum = ""))
-            require(sha256(encoded) == expected) { "Backup checksum mismatch – the file looks corrupted" }
+            val matchesCurrent = sha256(encoded) == expected
+            val matchesRawLegacy = if (!matchesCurrent) {
+                runCatching {
+                    val obj = json.parseToJsonElement(text) as? JsonObject
+                    if (obj != null) {
+                        val stripped = JsonObject(obj.toMutableMap().apply { put("checksum", JsonPrimitive("")) })
+                        sha256(json.encodeToString(JsonObject.serializer(), stripped)) == expected
+                    } else false
+                }.getOrDefault(false)
+            } else false
+            require(matchesCurrent || matchesRawLegacy) { "Backup checksum mismatch – the file looks corrupted" }
         }
         val fingerprint = sha256(json.encodeToString(BackupFile.serializer(), parsed.copy(checksum = "")))
         if (!force && db.backupImportDao().exists(fingerprint) > 0) {
@@ -302,6 +343,30 @@ class BackupRepository(
                 )
                 templateCount++
             }
+            parsed.taskEvents.forEach { ev ->
+                val mappedTaskId = taskMap[ev.taskRef] ?: ev.taskRef
+                db.statsDao().insertEvent(
+                    TaskEventEntity(
+                        taskId = mappedTaskId,
+                        type = ev.type,
+                        at = ev.at,
+                        projectId = ev.projectRef?.let { projectMap[it] },
+                        dueDate = ev.dueDate
+                    )
+                )
+            }
+
+            parsed.focusSessions.forEach { fs ->
+                db.statsDao().insertFocus(
+                    FocusSessionEntity(
+                        taskId = fs.taskRef?.let { taskMap[it] },
+                        startedAt = fs.startedAt,
+                        durationSeconds = fs.durationSeconds,
+                        completed = fs.completed
+                    )
+                )
+            }
+
             db.backupImportDao().record(ir.roozaneh.app.data.local.BackupImportEntity(fingerprint))
         }
         WidgetUpdater.requestUpdate(context)

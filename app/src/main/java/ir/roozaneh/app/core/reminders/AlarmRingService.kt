@@ -49,6 +49,8 @@ class AlarmRingService : Service() {
     private var foregroundNotification: Notification? = null
     /** Notification ids of every alarm currently ringing (several can overlap). */
     private val activeAlarms = LinkedHashSet<Int>()
+    /** Per-alarm timeout callbacks so timing out one alarm never silences another. */
+    private val alarmTimeouts = HashMap<Int, Runnable>()
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -129,12 +131,15 @@ class AlarmRingService : Service() {
                 handler.post { release(thisId, removeNotification = true) }
             }
         }
-        handler.removeCallbacks(timeout)
-        handler.postDelayed(timeout, RING_TIMEOUT_MS)
+        alarmTimeouts.remove(thisId)?.let { handler.removeCallbacks(it) }
+        val timeoutRunnable = Runnable {
+            alarmTimeouts.remove(thisId)
+            release(thisId, removeNotification = true)
+        }
+        alarmTimeouts[thisId] = timeoutRunnable
+        handler.postDelayed(timeoutRunnable, RING_TIMEOUT_MS)
         return START_REDELIVER_INTENT
     }
-
-    private val timeout = Runnable { end(removeNotification = true) }
 
     private fun startRinging() {
         ringing = true
@@ -231,6 +236,7 @@ class AlarmRingService : Service() {
 
     /** Removes one alarm; the service keeps ringing while another active alarm remains. */
     private fun release(id: Int, removeNotification: Boolean) {
+        alarmTimeouts.remove(id)?.let { handler.removeCallbacks(it) }
         activeAlarms.remove(id)
         if (activeAlarms.isEmpty()) {
             end(removeNotification)
@@ -257,7 +263,8 @@ class AlarmRingService : Service() {
         val others = activeAlarms.filter { it != notifId }
         activeAlarms.clear()
         foregroundNotification = null
-        handler.removeCallbacks(timeout)
+        alarmTimeouts.values.forEach { handler.removeCallbacks(it) }
+        alarmTimeouts.clear()
         handler.removeCallbacks(reloop)
         releasePlayer()
         stopVibration()
@@ -341,5 +348,19 @@ class AlarmRingService : Service() {
                 .putExtra(EXTRA_CANCEL_NOTIFICATION, cancelNotification)
             runCatching { context.startService(i) }
         }
+    }
+}
+
+/** Pure multi-alarm timeout tracker used to verify per-alarm release semantics in unit tests. */
+internal class MultiAlarmTracker {
+    private val active = LinkedHashSet<Int>()
+
+    fun add(id: Int) { active.add(id) }
+    fun activeIds(): Set<Int> = active.toSet()
+
+    /** Releases only [id] when its timeout expires; returns true when no alarms remain. */
+    fun onTimeout(id: Int): Boolean {
+        active.remove(id)
+        return active.isEmpty()
     }
 }

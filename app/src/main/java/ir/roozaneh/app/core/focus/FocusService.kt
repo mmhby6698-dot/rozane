@@ -214,10 +214,16 @@ class FocusService : Service() {
         private const val NOTIF_ID = 7001
         private const val DONE_ID = 7002
 
+        private const val TAG = "FocusService"
+
         fun send(context: Context, action: String, extras: Intent.() -> Unit = {}) {
             val i = Intent(context, FocusService::class.java).setAction(action).apply(extras)
-            if (action == ACTION_STOP) context.startService(i)
-            else androidx.core.content.ContextCompat.startForegroundService(context, i)
+            try {
+                if (action == ACTION_STOP) context.startService(i)
+                else androidx.core.content.ContextCompat.startForegroundService(context, i)
+            } catch (e: Exception) {
+                android.util.Log.e(TAG, "Failed to start FocusService for action=$action", e)
+            }
         }
     }
 }

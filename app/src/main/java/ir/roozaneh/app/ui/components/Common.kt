@@ -25,6 +25,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -185,24 +186,38 @@ fun TaskCard(
                 .padding(horizontal = 16.dp, vertical = 14.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            // Separate clickable checkbox so it never blocks the card open
+            // Separate clickable checkbox with >=48dp touch target so it never blocks card open
             Box(
                 modifier = Modifier
-                    .size(28.dp)
+                    .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
                     .clip(CircleShape)
-                    .background(checkboxBg)
-                    .border(2.dp, accent, CircleShape)
-                    .clickable {
+                    .clickable(
+                        onClickLabel = t(persian, if (done) "باز کردن کار" else "تکمیل کار", if (done) "Reopen task" else "Complete task")
+                    ) {
                         haptics.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
                         onToggle()
                     },
                 contentAlignment = Alignment.Center
             ) {
-                if (done) {
-                    Icon(Icons.Filled.Check, contentDescription = null, tint = Color.White, modifier = Modifier.size(16.dp).graphicsLayer(scaleX = checkScale, scaleY = checkScale))
+                Box(
+                    modifier = Modifier
+                        .size(28.dp)
+                        .clip(CircleShape)
+                        .background(checkboxBg)
+                        .border(2.dp, accent, CircleShape),
+                    contentAlignment = Alignment.Center
+                ) {
+                    if (done) {
+                        Icon(
+                            Icons.Filled.Check,
+                            contentDescription = t(persian, "انجام‌شده", "Completed"),
+                            tint = Color.White,
+                            modifier = Modifier.size(16.dp).graphicsLayer(scaleX = checkScale, scaleY = checkScale)
+                        )
+                    }
                 }
             }
-            Spacer(Modifier.width(14.dp))
+            Spacer(Modifier.width(6.dp))
             Column(Modifier.weight(1f)) {
                 Text(
                     text = item.task.title,

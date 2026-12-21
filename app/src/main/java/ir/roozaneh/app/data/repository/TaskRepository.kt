@@ -149,6 +149,12 @@ class TaskRepository(
                     next?.let { deleteMany(listOf(it), undoable = false) }
                 }
             )
+        } else {
+            ir.roozaneh.app.core.UndoBus.post(
+                ir.roozaneh.app.core.UndoEvent("«${task.title}» دوباره باز شد", "“${task.title}” reopened") {
+                    setDoneById(task.id, true)
+                }
+            )
         }
     }
 

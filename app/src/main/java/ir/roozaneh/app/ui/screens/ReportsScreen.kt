@@ -192,6 +192,29 @@ fun ReportsScreen(container: AppContainer, persian: Boolean) {
             }
         }
 
+        if (show("overview")) item {
+            ChartCard(t(persian, "مرور و بینش‌ها", "Review & insights"), null) {
+                ui.insights.forEach { ins ->
+                    Row(Modifier.padding(vertical = 5.dp), verticalAlignment = Alignment.Top) {
+                        Icon(
+                            if (ins.positive) Icons.Outlined.AutoAwesome else Icons.Outlined.TrendingDown,
+                            null, tint = if (ins.positive) Mint else Coral, modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(Modifier.width(8.dp))
+                        Text(if (persian) ins.fa else ins.en, style = MaterialTheme.typography.bodyMedium)
+                    }
+                }
+                s.avgLeadDays?.let {
+                    Text(
+                        t(persian, "میانگین فاصله ایجاد تا انجام: ", "Average time to finish: ") +
+                            PersianText.digits(String.format(java.util.Locale.US, "%.1f", it), persian) + t(persian, " روز", " days"),
+                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(top = 6.dp)
+                    )
+                }
+            }
+        }
+
         if (show("overview") || show("trend")) item {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -217,29 +240,6 @@ fun ReportsScreen(container: AppContainer, persian: Boolean) {
                 val prevValues = if (dayMode) ui.previousHourTrend else ui.previousTrend
                 val trendLabels = if (dayMode) (0..23).map { PersianText.number(it, persian) } else labels
                 TrendChart(trendValues, prevValues, trendLabels, persian, color = MaterialTheme.colorScheme.primary, height = 220.dp)
-            }
-        }
-
-        if (show("overview")) item {
-            ChartCard(t(persian, "مرور و بینش‌ها", "Review & insights"), null) {
-                ui.insights.forEach { ins ->
-                    Row(Modifier.padding(vertical = 5.dp), verticalAlignment = Alignment.Top) {
-                        Icon(
-                            if (ins.positive) Icons.Outlined.AutoAwesome else Icons.Outlined.TrendingDown,
-                            null, tint = if (ins.positive) Mint else Coral, modifier = Modifier.size(18.dp)
-                        )
-                        Spacer(Modifier.width(8.dp))
-                        Text(if (persian) ins.fa else ins.en, style = MaterialTheme.typography.bodyMedium)
-                    }
-                }
-                s.avgLeadDays?.let {
-                    Text(
-                        t(persian, "میانگین فاصله ایجاد تا انجام: ", "Average time to finish: ") +
-                            PersianText.digits(String.format(java.util.Locale.US, "%.1f", it), persian) + t(persian, " روز", " days"),
-                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(top = 6.dp)
-                    )
-                }
             }
         }
 

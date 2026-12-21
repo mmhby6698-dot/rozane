@@ -21,8 +21,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.outlined.ChevronLeft
-import androidx.compose.material.icons.outlined.ChevronRight
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowLeft
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.EventAvailable
 import androidx.compose.material.icons.outlined.Today
 import androidx.compose.material3.Card
@@ -106,7 +106,7 @@ fun CalendarScreen(
         item {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 IconButton(onClick = vm::previousMonth) {
-                    Icon(Icons.Outlined.ChevronRight, contentDescription = null)
+                    Icon(Icons.AutoMirrored.Rounded.KeyboardArrowLeft, contentDescription = t(persian, "ماه قبل", "Previous month"))
                 }
                 Text(
                     title,
@@ -116,7 +116,7 @@ fun CalendarScreen(
                     textAlign = TextAlign.Center
                 )
                 IconButton(onClick = vm::nextMonth) {
-                    Icon(Icons.Outlined.ChevronLeft, contentDescription = null)
+                    Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, contentDescription = t(persian, "ماه بعد", "Next month"))
                 }
                 IconButton(onClick = vm::goToday) {
                     Icon(Icons.Outlined.Today, contentDescription = t(persian, "امروز", "Today"))
@@ -233,7 +233,7 @@ fun CalendarScreen(
                     )
                 }
                 TextButton(onClick = { onNewTaskForDay(cursor.selectedDay) }) {
-                    Icon(Icons.Filled.Add, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Icon(Icons.Filled.Add, contentDescription = t(persian, "کار جدید", "New task"), modifier = Modifier.size(18.dp))
                     Text(t(persian, "کار", "Task"))
                 }
             }

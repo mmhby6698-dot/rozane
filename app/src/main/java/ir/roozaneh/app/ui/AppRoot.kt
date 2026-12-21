@@ -152,7 +152,7 @@ fun AppRoot(container: AppContainer, settings: AppSettings, persian: Boolean) {
                 snackbar.currentSnackbarData?.dismiss()
                 val result = snackbar.showSnackbar(
                     message = if (persian) ev.fa else ev.en,
-                    actionLabel = if (persian) "بازگردانی" else "Undo",
+                    actionLabel = if (persian) "برگردان" else "Undo",
                     duration = androidx.compose.material3.SnackbarDuration.Short
                 )
                 if (result == androidx.compose.material3.SnackbarResult.ActionPerformed) ev.undo()
@@ -291,15 +291,12 @@ fun AppRoot(container: AppContainer, settings: AppSettings, persian: Boolean) {
                     )
                 }
                 composable(Routes.HABITS) {
-                    // Kept so old links still work; habits now live under Tasks.
-                    TasksScreen(
-                        container = container,
-                        settings = settings,
-                        persian = persian,
-                        onOpenTask = { id -> editor = EditorTarget(taskId = id) },
-                        startOnHabits = true,
-                        onPaneChange = { }
-                    )
+                    // Redirect legacy route cleanly into Tasks with the Habits segment selected.
+                    LaunchedEffect(Unit) {
+                        openHabitsPane = true
+                        tasksShowHabits = true
+                        go(Routes.TASKS)
+                    }
                 }
                 composable(Routes.MORE) {
                     MoreScreen(

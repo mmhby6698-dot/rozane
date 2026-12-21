@@ -20,6 +20,7 @@ import androidx.compose.material.icons.outlined.Language
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.outlined.Palette
+import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.outlined.Restore
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -222,7 +223,7 @@ fun SettingsScreen(container: AppContainer, settings: AppSettings, persian: Bool
         }
 
         item {
-            SettingsCard(icon = Icons.Outlined.Palette, title = t(persian, "درباره", "About")) {
+            SettingsCard(icon = Icons.Rounded.Info, title = t(persian, "درباره", "About")) {
                 Text("Roozaneh ${BuildConfig.VERSION_NAME}", style = MaterialTheme.typography.bodyMedium)
                 Text(
                     t(persian, "کاملاً آفلاین؛ داده‌ها فقط روی همین دستگاه ذخیره می‌شوند.", "Fully offline; data stays on this device."),

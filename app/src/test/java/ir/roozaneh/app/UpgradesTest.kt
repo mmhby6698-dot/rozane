@@ -130,4 +130,21 @@ class UpgradesTest {
             db.close()
         }
     }
+
+    @Test
+    fun parseAiSubtasksCleansBulletsAndCapsAtFive() {
+        val raw = """
+            1. آماده کردن طرح اولیه
+            2) بررسی با تیم
+            - نوشتن تست‌ها
+            • مستندسازی
+            ۵. انتشار نسخه
+            6. مورد ششم که باید حذف شود
+        """.trimIndent()
+        val items = ir.roozaneh.app.ui.screens.parseAiSubtasks(raw)
+        assertEquals(
+            listOf("آماده کردن طرح اولیه", "بررسی با تیم", "نوشتن تست‌ها", "مستندسازی", "انتشار نسخه"),
+            items
+        )
+    }
 }

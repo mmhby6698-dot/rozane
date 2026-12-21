@@ -25,6 +25,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.outlined.AutoAwesome
+import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material.icons.outlined.Flag
 import androidx.compose.material.icons.outlined.Folder
@@ -75,6 +76,7 @@ import ir.roozaneh.app.ui.components.priorityLabel
 import ir.roozaneh.app.ui.components.t
 import ir.roozaneh.app.ui.vm.TaskEditorViewModel
 import ir.roozaneh.app.ui.vm.containerViewModel
+import kotlinx.coroutines.launch
 import java.time.LocalDate
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -87,7 +89,8 @@ fun TaskEditorSheet(
     persian: Boolean,
     onDismiss: () -> Unit,
     onSaved: (Long) -> Unit,
-    presetProjectId: Long? = null
+    presetProjectId: Long? = null,
+    onOpenAiHub: () -> Unit = {}
 ) {
     val vm = containerViewModel(container, key = "editor-$taskId-${presetDay ?: 0}-${presetProjectId ?: 0}") {
         TaskEditorViewModel(it, taskId, presetDay, presetProjectId)
@@ -100,6 +103,10 @@ fun TaskEditorSheet(
     var checklistDraft by remember { mutableStateOf("") }
     var detailsOpen by remember { mutableStateOf(taskId != 0L) }
     var subtaskDraft by remember { mutableStateOf("") }
+    var aiBreaking by remember { mutableStateOf(false) }
+    var aiNeedSetup by remember { mutableStateOf(false) }
+    var aiError by remember { mutableStateOf<String?>(null) }
+    val aiScope = androidx.compose.runtime.rememberCoroutineScope()
     val requestReminderPermissions = ir.roozaneh.app.ui.components.rememberReminderPermissionRequester()
 
     LaunchedEffect(state.saved) {
@@ -317,7 +324,78 @@ fun TaskEditorSheet(
                 onSelect = vm::setRecurrence
             )
 
-            SectionTitle(t(persian, "چک‌لیست", "Checklist"))
+            SectionTitle(
+                t(persian, "چک‌لیست", "Checklist"),
+                trailing = {
+                    TextButton(
+                        enabled = !aiBreaking && state.title.isNotBlank(),
+                        onClick = {
+                            aiError = null
+                            aiNeedSetup = false
+                            aiBreaking = true
+                            aiScope.launch {
+                                val sel = container.ai.selectionFor("PLANNING")
+                                if (sel == null) {
+                                    aiNeedSetup = true
+                                    aiBreaking = false
+                                    return@launch
+                                }
+                                val prompt = if (persian) {
+                                    "کار: «${state.title}»\nاین کار را به ۳ تا ۵ زیرکار کوتاه، عملی و یک‌خطی به فارسی بشکن. فقط خود زیرکارها را در هر خط بنویس."
+                                } else {
+                                    "Task: “${state.title}”\nBreak this task into 3 to 5 short, actionable one-line subtasks. Return only the subtasks, one per line."
+                                }
+                                runCatching { container.ai.ask(prompt, purpose = "PLANNING") }
+                                    .onSuccess { raw ->
+                                        val items = parseAiSubtasks(raw)
+                                        if (items.isEmpty()) {
+                                            aiError = t(persian, "زیرکاری پیشنهاد نشد.", "No subtasks suggested.")
+                                        } else {
+                                            items.forEach { vm.addChecklist(it) }
+                                        }
+                                    }
+                                    .onFailure { e ->
+                                        aiError = e.message ?: t(persian, "خطا در ارتباط با هوش مصنوعی", "AI request failed")
+                                    }
+                                aiBreaking = false
+                            }
+                        }
+                    ) {
+                        Icon(Icons.Outlined.AutoAwesome, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(4.dp))
+                        Text(
+                            if (aiBreaking) t(persian, "در حال شکستن...", "Breaking...")
+                            else ir.roozaneh.app.ui.components.UiStrings.breakIntoSubtasks(persian),
+                            style = MaterialTheme.typography.labelMedium
+                        )
+                    }
+                }
+            )
+            if (aiNeedSetup) {
+                androidx.compose.material3.Card(
+                    shape = RoundedCornerShape(14.dp),
+                    colors = androidx.compose.material3.CardDefaults.cardColors(
+                        containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f)
+                    )
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(12.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            ir.roozaneh.app.ui.components.UiStrings.aiNotConfiguredTitle(persian),
+                            style = MaterialTheme.typography.bodySmall,
+                            modifier = Modifier.weight(1f)
+                        )
+                        TextButton(onClick = { onDismiss(); onOpenAiHub() }) {
+                            Text(ir.roozaneh.app.ui.components.UiStrings.openAiHub(persian))
+                        }
+                    }
+                }
+            }
+            aiError?.let { err ->
+                Text(err, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+            }
             state.checklist.forEach { item ->
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Checkbox(checked = item.done, onCheckedChange = { vm.toggleChecklist(item) })

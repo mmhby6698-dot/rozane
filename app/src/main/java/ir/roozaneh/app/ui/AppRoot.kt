@@ -79,7 +79,7 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material3.FloatingActionButton
 import java.time.LocalDate
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
 object Routes {
     const val DASHBOARD = "dashboard"
@@ -129,7 +129,7 @@ fun AppRoot(container: AppContainer, settings: AppSettings, persian: Boolean) {
     var editor by remember { mutableStateOf<EditorTarget?>(null) }
     var tasksShowHabits by remember { mutableStateOf(false) }
     var openHabitsPane by remember { mutableStateOf(false) }
-    val openTask by ir.roozaneh.app.MainActivity.openTaskRequest.collectAsState()
+    val openTask by ir.roozaneh.app.MainActivity.openTaskRequest.collectAsStateWithLifecycle()
     LaunchedEffect(openTask) {
         openTask?.let {
             editor = EditorTarget(taskId = it)
@@ -137,7 +137,7 @@ fun AppRoot(container: AppContainer, settings: AppSettings, persian: Boolean) {
         }
     }
 
-    val quickAdd by ir.roozaneh.app.MainActivity.quickAddRequest.collectAsState()
+    val quickAdd by ir.roozaneh.app.MainActivity.quickAddRequest.collectAsStateWithLifecycle()
     LaunchedEffect(quickAdd) {
         if (quickAdd) {
             editor = EditorTarget()
@@ -152,7 +152,7 @@ fun AppRoot(container: AppContainer, settings: AppSettings, persian: Boolean) {
                 snackbar.currentSnackbarData?.dismiss()
                 val result = snackbar.showSnackbar(
                     message = if (persian) ev.fa else ev.en,
-                    actionLabel = if (persian) "برگردان" else "Undo",
+                    actionLabel = ir.roozaneh.app.ui.components.UiStrings.undo(persian),
                     duration = androidx.compose.material3.SnackbarDuration.Short
                 )
                 if (result == androidx.compose.material3.SnackbarResult.ActionPerformed) ev.undo()
@@ -160,7 +160,7 @@ fun AppRoot(container: AppContainer, settings: AppSettings, persian: Boolean) {
         }
     }
 
-    val openFocus by ir.roozaneh.app.MainActivity.openFocusRequest.collectAsState()
+    val openFocus by ir.roozaneh.app.MainActivity.openFocusRequest.collectAsStateWithLifecycle()
     var pendingFocus by remember { mutableStateOf(false) }
     LaunchedEffect(openFocus) {
         if (openFocus) { pendingFocus = true; ir.roozaneh.app.MainActivity.openFocusRequest.value = false }
@@ -265,7 +265,8 @@ fun AppRoot(container: AppContainer, settings: AppSettings, persian: Boolean) {
                         onOpenCalendar = { go(Routes.CALENDAR) },
                         onOpenHabits = { openHabitsPane = true; go(Routes.TASKS) },
                         onOpenReports = { go(Routes.REPORTS) },
-                        onOpenReminders = { go(Routes.REMINDERS) }
+                        onOpenReminders = { go(Routes.REMINDERS) },
+                        onOpenAiHub = { go(Routes.AI) }
                     )
                 }
                 composable(Routes.TASKS) {

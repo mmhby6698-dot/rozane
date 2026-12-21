@@ -18,6 +18,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.AddTask
+import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.BarChart
 import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.EventAvailable
@@ -69,9 +70,11 @@ fun DashboardScreen(
     onOpenCalendar: () -> Unit,
     onOpenHabits: () -> Unit,
     onOpenReports: () -> Unit,
-    onOpenReminders: () -> Unit = {}
+    onOpenReminders: () -> Unit = {},
+    onOpenAiHub: () -> Unit = {}
 ) {
     val vm = containerViewModel(container) { DashboardViewModel(it) }
+    var showAiPlan by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
     val todayTasks by vm.todayTasks.collectAsStateWithLifecycle()
     val openCount by vm.openCount.collectAsStateWithLifecycle()
     val habits by vm.habits.collectAsStateWithLifecycle()
@@ -140,6 +143,40 @@ fun DashboardScreen(
                 StatCard(label = t(persian, "کارهای باز", "Open tasks"), value = "$openCount", icon = Icons.Outlined.AddTask, tint = Violet, modifier = Modifier.weight(1f))
                 StatCard(label = t(persian, "عادت‌های امروز", "Habits today"), value = "$habitDone/${habits.size}", icon = Icons.Outlined.Loop, tint = Mint, modifier = Modifier.weight(1f))
                 StatCard(label = t(persian, "پروژه‌ها", "Projects"), value = "${projects.size}", icon = Icons.Outlined.FolderOpen, tint = Amber, modifier = Modifier.weight(1f))
+            }
+        }
+
+        item {
+            Card(
+                onClick = { showAiPlan = true },
+                shape = RoundedCornerShape(18.dp),
+                colors = CardDefaults.cardColors(containerColor = Violet.copy(alpha = 0.12f))
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(
+                        Icons.Outlined.AutoAwesome,
+                        contentDescription = ir.roozaneh.app.ui.components.UiStrings.planMyDay(persian),
+                        tint = Violet,
+                        modifier = Modifier.size(20.dp)
+                    )
+                    Spacer(Modifier.width(10.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            ir.roozaneh.app.ui.components.UiStrings.planMyDay(persian),
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        Text(
+                            t(persian, "پیشنهاد اولویت و زمان‌بندی هوشمند برای کارهای امروز", "Smart priorities and time-blocks for today"),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
             }
         }
 
@@ -214,5 +251,15 @@ fun DashboardScreen(
                 }
             }
         }
+    }
+
+    if (showAiPlan) {
+        DailyAiPlanSheet(
+            container = container,
+            todayTasks = todayTasks,
+            persian = persian,
+            onOpenAiHub = onOpenAiHub,
+            onDismiss = { showAiPlan = false }
+        )
     }
 }

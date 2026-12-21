@@ -47,7 +47,8 @@ class TemplateRepository(
     fun observe(): Flow<List<TemplateEntity>> = dao.observe()
     suspend fun all(): List<TemplateEntity> = dao.getAll()
 
-    suspend fun save(template: TemplateEntity): Long = dao.upsert(template)
+    suspend fun save(template: TemplateEntity): Long =
+        if (template.id == 0L) dao.upsert(template) else template.id.also { dao.upsert(template) }
     suspend fun delete(id: Long) = dao.delete(id)
 
     suspend fun apply(template: TemplateEntity, startDay: Long, projectId: Long? = null): Int {

@@ -45,7 +45,8 @@ data class ProjectEntity(
         )
     ],
     indices = [
-        Index("projectId"), Index("parentId"), Index("dueDate"), Index("status"), Index("remindAt")
+        Index("projectId"), Index("parentId"), Index("dueDate"), Index("status"), Index("remindAt"),
+        Index("completedAt")
     ]
 )
 data class TaskEntity(
@@ -62,7 +63,11 @@ data class TaskEntity(
     val dueDate: Long? = null,
     /** minutes of day 0..1439 */
     val dueMinutes: Int? = null,
-    /** absolute epoch millis when the reminder fires */
+    /**
+     * Pending alarm time (epoch millis). Cleared after the alarm fired; a past value
+     * means the alarm was missed. Derived from [reminderOffset] + due date/time, or
+     * set directly by snooze.
+     */
     val remindAt: Long? = null,
     /** 0 none, 1 daily, 2 weekly, 3 monthly, 4 yearly */
     val recurrence: Int = 0,
@@ -71,8 +76,17 @@ data class TaskEntity(
     val archived: Boolean = false,
     val createdAt: Long = System.currentTimeMillis(),
     val updatedAt: Long = System.currentTimeMillis(),
-    val sortOrder: Int = 0
+    val sortOrder: Int = 0,
+    /** Reminder configuration: minutes before the due time (0 = at due time), null = none. */
+    val reminderOffset: Int? = null,
+    /** Kanban stage for open tasks: 0 = to do, 1 = doing. Done is status = 1. */
+    @androidx.room.ColumnInfo(defaultValue = "0") val stage: Int = 0
 )
+
+/** Full-text index over task titles and notes (kept in sync by Room triggers). */
+@androidx.room.Fts4(contentEntity = TaskEntity::class)
+@Entity(tableName = "tasks_fts")
+data class TaskFts(val title: String, val notes: String)
 
 @Entity(
     tableName = "checklist_items",
@@ -253,4 +267,45 @@ data class AiUsageRow(
     val calls: Int,
     val failed: Int,
     val lastUsedAt: Long?
+)
+
+/** Fingerprints of imported backups so the same file is not imported twice. */
+@Entity(tableName = "backup_imports")
+data class BackupImportEntity(
+    @PrimaryKey val fingerprint: String,
+    val importedAt: Long = System.currentTimeMillis()
+)
+
+/**
+ * Append-only history of task changes, used by reports (trends, burndown, on-time
+ * rate). Not a foreign key: history survives task deletion.
+ */
+@Entity(tableName = "task_events", indices = [Index("taskId"), Index("at")])
+data class TaskEventEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val taskId: Long,
+    /** see [TaskEventType] */
+    val type: Int,
+    val at: Long = System.currentTimeMillis(),
+    val projectId: Long? = null,
+    val dueDate: Long? = null
+)
+
+object TaskEventType {
+    const val CREATED = 0
+    const val COMPLETED = 1
+    const val REOPENED = 2
+    const val RESCHEDULED = 3
+    const val DELETED = 4
+}
+
+/** A Pomodoro / focus session, optionally linked to a task. */
+@Entity(tableName = "focus_sessions", indices = [Index("taskId"), Index("startedAt")])
+data class FocusSessionEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val taskId: Long? = null,
+    val startedAt: Long,
+    val durationSeconds: Int,
+    /** true = finished the full planned focus block */
+    val completed: Boolean = true
 )

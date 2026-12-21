@@ -163,7 +163,10 @@ object DateFormatting {
             0L -> if (persian) "امروز" else "Today"
             1L -> if (persian) "فردا" else "Tomorrow"
             -1L -> if (persian) "دیروز" else "Yesterday"
-            else -> {
+            else -> if (persian) {
+                val j = Jalali.fromEpochDay(epochDay)
+                PersianText.number(j[2], true) + " " + JALALI_MONTHS_FA[j[1] - 1]
+            } else {
                 val d = LocalDate.ofEpochDay(epochDay)
                 val fmt = java.text.SimpleDateFormat("d MMM", java.util.Locale.ENGLISH)
                 fmt.format(java.util.Date(d.atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli()))

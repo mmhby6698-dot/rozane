@@ -64,6 +64,7 @@ import ir.roozaneh.app.core.PersianText
 import ir.roozaneh.app.data.local.HabitEntity
 import ir.roozaneh.app.ui.components.ConfirmDialog
 import ir.roozaneh.app.ui.components.EmptyState
+import ir.roozaneh.app.ui.components.ProgressRing
 import ir.roozaneh.app.ui.components.t
 import ir.roozaneh.app.ui.theme.Mint
 import ir.roozaneh.app.ui.vm.HabitsViewModel
@@ -71,7 +72,7 @@ import ir.roozaneh.app.ui.vm.containerViewModel
 import java.time.LocalDate
 
 @Composable
-fun HabitsScreen(container: AppContainer, persian: Boolean) {
+fun HabitsScreen(container: AppContainer, persian: Boolean, modifier: Modifier = Modifier) {
     val vm = containerViewModel(container) { HabitsViewModel(it) }
     val habits by vm.habits.collectAsStateWithLifecycle()
     val logs by vm.logs.collectAsStateWithLifecycle()
@@ -79,11 +80,34 @@ fun HabitsScreen(container: AppContainer, persian: Boolean) {
     var editing by remember { mutableStateOf<HabitEntity?>(null) }
     var showDialog by remember { mutableStateOf(false) }
     var deleteTarget by remember { mutableStateOf<HabitEntity?>(null) }
+    var celebration by remember { mutableStateOf<String?>(null) }
+    val haptics = androidx.compose.ui.platform.LocalHapticFeedback.current
 
     LazyColumn(
+        modifier = modifier,
         contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
+        celebration?.let { msg ->
+            item {
+                Card(
+                    shape = RoundedCornerShape(18.dp),
+                    colors = CardDefaults.cardColors(containerColor = Mint.copy(alpha = 0.16f))
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(Icons.Outlined.LocalFireDepartment, contentDescription = null, tint = Mint, modifier = Modifier.size(22.dp))
+                        Spacer(Modifier.width(10.dp))
+                        Text(msg, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                        TextButton(onClick = { celebration = null }) {
+                            Text(t(persian, "عالی!", "Nice!"))
+                        }
+                    }
+                }
+            }
+        }
         item {
             Button(
                 onClick = {
@@ -124,23 +148,50 @@ fun HabitsScreen(container: AppContainer, persian: Boolean) {
             ) {
                 Column(Modifier.padding(16.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
+                        val progress = (count.toFloat() / habit.targetPerDay.coerceAtLeast(1)).coerceIn(0f, 1f)
                         Box(
                             Modifier
-                                .size(44.dp)
-                                .clip(RoundedCornerShape(14.dp))
-                                .background(Color(habit.color).copy(alpha = 0.16f))
-                                .clickable { vm.toggle(habit) },
+                                .size(50.dp)
+                                .clip(CircleShape)
+                                .clickable(
+                                    onClickLabel = t(persian, "ثبت عادت", "Check off habit")
+                                ) {
+                                    haptics.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
+                                    val willComplete = !done && (count + 1 >= habit.targetPerDay)
+                                    val nextStreak = if (willComplete) streak + 1 else streak
+                                    vm.toggle(habit)
+                                    if (willComplete && nextStreak in setOf(7, 14, 30, 60, 100)) {
+                                        celebration = t(
+                                            persian,
+                                            "آفرین! زنجیرهٔ «${habit.name}» به ${PersianText.number(nextStreak, true)} روز رسید 🎉",
+                                            "Awesome! “${habit.name}” reached a $nextStreak-day streak 🎉"
+                                        )
+                                    }
+                                },
                             contentAlignment = Alignment.Center
                         ) {
-                            if (done) {
-                                Icon(Icons.Outlined.Check, contentDescription = null, tint = Color(habit.color))
-                            } else {
-                                Text(
-                                    PersianText.number(count, persian),
-                                    style = MaterialTheme.typography.titleMedium,
-                                    color = Color(habit.color),
-                                    fontWeight = FontWeight.Bold
-                                )
+                            ProgressRing(
+                                progress = progress,
+                                size = 48.dp,
+                                stroke = 4.5.dp,
+                                color = Color(habit.color),
+                                track = Color(habit.color).copy(alpha = 0.16f)
+                            ) {
+                                if (done) {
+                                    Icon(
+                                        Icons.Outlined.Check,
+                                        contentDescription = t(persian, "انجام شد", "Done"),
+                                        tint = Color(habit.color),
+                                        modifier = Modifier.size(20.dp)
+                                    )
+                                } else {
+                                    Text(
+                                        PersianText.number(count, persian),
+                                        style = MaterialTheme.typography.titleSmall,
+                                        color = Color(habit.color),
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                }
                             }
                         }
                         Spacer(Modifier.width(12.dp))
@@ -168,7 +219,7 @@ fun HabitsScreen(container: AppContainer, persian: Boolean) {
                         }
                         Box {
                             IconButton(onClick = { menu = true }) {
-                                Icon(Icons.Outlined.MoreVert, contentDescription = null)
+                                Icon(Icons.Outlined.MoreVert, contentDescription = t(persian, "گزینه‌های عادت", "Habit options"))
                             }
                             DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                                 DropdownMenuItem(

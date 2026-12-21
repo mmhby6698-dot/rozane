@@ -1,5 +1,13 @@
 package ir.roozaneh.app.ui.components
 
+import androidx.compose.ui.graphics.graphicsLayer
+
+import androidx.compose.foundation.layout.fillMaxHeight
+
+import androidx.compose.foundation.border
+
+import androidx.compose.animation.animateContentSize
+
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.BorderStroke
@@ -17,12 +25,14 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.AssistChipDefaults
@@ -83,8 +93,16 @@ fun SectionTitle(text: String, modifier: Modifier = Modifier, trailing: (@Compos
 @Composable
 fun EmptyState(icon: ImageVector, title: String, subtitle: String, modifier: Modifier = Modifier, actionLabel: String? = null, onAction: (() -> Unit)? = null) {
     Column(modifier = modifier.fillMaxWidth().padding(vertical = 40.dp, horizontal = 24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-        Box(modifier = Modifier.size(64.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primaryContainer), contentAlignment = Alignment.Center) {
-            Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.onPrimaryContainer)
+        Box(
+            modifier = Modifier.size(96.dp).clip(CircleShape).background(
+                androidx.compose.ui.graphics.Brush.linearGradient(ir.roozaneh.app.ui.theme.LocalBrand.current.gradient.map { it.copy(alpha = 0.22f) })
+            ),
+            contentAlignment = Alignment.Center
+        ) {
+            Box(
+                Modifier.size(60.dp).clip(CircleShape).background(androidx.compose.ui.graphics.Brush.linearGradient(ir.roozaneh.app.ui.theme.LocalBrand.current.gradient)),
+                contentAlignment = Alignment.Center
+            ) { Icon(icon, contentDescription = null, tint = Color.White, modifier = Modifier.size(30.dp)) }
         }
         Spacer(Modifier.height(16.dp))
         Text(title, style = MaterialTheme.typography.titleMedium, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
@@ -140,16 +158,25 @@ fun TaskCard(
     projectColor: Long? = null
 ) {
     val done = item.task.status == 1
-    val checkboxBg by animateColorAsState(if (done) MaterialTheme.colorScheme.primary else Color.Transparent, label = "checkbox")
+    val accent = projectColor?.let { Color(it) } ?: priorityColor(item.task.priority)
+    val checkboxBg by animateColorAsState(if (done) accent else Color.Transparent, label = "checkbox")
+    val checkScale by androidx.compose.animation.core.animateFloatAsState(
+        if (done) 1f else 0.6f,
+        androidx.compose.animation.core.spring(dampingRatio = 0.4f, stiffness = 500f), label = "checkScale"
+    )
+    val haptics = androidx.compose.ui.platform.LocalHapticFeedback.current
     val cardColor = if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface
 
     Card(
-        modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(16.dp),
+        modifier = modifier.fillMaxWidth().animateContentSize(),
+        shape = RoundedCornerShape(18.dp),
         colors = CardDefaults.cardColors(containerColor = cardColor),
-        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
-        border = BorderStroke(1.dp, if (selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.45f) else MaterialTheme.colorScheme.outline.copy(alpha = 0.15f))
+        elevation = CardDefaults.cardElevation(defaultElevation = if (done) 0.dp else 2.dp),
+        border = if (selected) BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.45f)) else null
     ) {
+      Row(Modifier.height(androidx.compose.foundation.layout.IntrinsicSize.Min)) {
+        // colored accent strip (project color, otherwise priority)
+        Box(Modifier.width(5.dp).fillMaxHeight().background(accent.copy(alpha = if (done) 0.3f else 1f)))
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -160,20 +187,38 @@ fun TaskCard(
                 .padding(horizontal = 16.dp, vertical = 14.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            // Separate clickable checkbox so it never blocks the card open
+            // Separate clickable checkbox with >=48dp touch target so it never blocks card open
             Box(
                 modifier = Modifier
-                    .size(28.dp)
+                    .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
                     .clip(CircleShape)
-                    .background(checkboxBg)
-                    .clickable { onToggle() },
+                    .clickable(
+                        onClickLabel = t(persian, if (done) "باز کردن کار" else "تکمیل کار", if (done) "Reopen task" else "Complete task")
+                    ) {
+                        haptics.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
+                        onToggle()
+                    },
                 contentAlignment = Alignment.Center
             ) {
-                if (done) {
-                    Icon(Icons.Filled.Check, contentDescription = null, tint = MaterialTheme.colorScheme.onPrimary, modifier = Modifier.size(16.dp))
+                Box(
+                    modifier = Modifier
+                        .size(28.dp)
+                        .clip(CircleShape)
+                        .background(checkboxBg)
+                        .border(2.dp, accent, CircleShape),
+                    contentAlignment = Alignment.Center
+                ) {
+                    if (done) {
+                        Icon(
+                            Icons.Filled.Check,
+                            contentDescription = t(persian, "انجام‌شده", "Completed"),
+                            tint = Color.White,
+                            modifier = Modifier.size(16.dp).graphicsLayer(scaleX = checkScale, scaleY = checkScale)
+                        )
+                    }
                 }
             }
-            Spacer(Modifier.width(14.dp))
+            Spacer(Modifier.width(6.dp))
             Column(Modifier.weight(1f)) {
                 Text(
                     text = item.task.title,
@@ -205,6 +250,7 @@ fun TaskCard(
                 }
             }
         }
+      }
     }
 }
 
@@ -311,5 +357,102 @@ fun SimpleBars(values: List<Float>, labels: List<String>, modifier: Modifier = M
                 Text(text = if (index % 2 == 0) label else "", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
             }
         }
+    }
+}
+
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
+@Composable
+fun SwipeableTaskRow(
+    done: Boolean,
+    persian: Boolean,
+    onToggle: () -> Unit,
+    onPostpone: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    content: @Composable () -> Unit
+) {
+    if (!enabled) {
+        Box(modifier) { content() }
+        return
+    }
+    val haptics = androidx.compose.ui.platform.LocalHapticFeedback.current
+    val dismissState = androidx.compose.material3.rememberSwipeToDismissBoxState(
+        confirmValueChange = { value ->
+            when (value) {
+                androidx.compose.material3.SwipeToDismissBoxValue.StartToEnd -> {
+                    haptics.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
+                    onToggle()
+                    false
+                }
+                androidx.compose.material3.SwipeToDismissBoxValue.EndToStart -> {
+                    haptics.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
+                    onPostpone()
+                    false
+                }
+                androidx.compose.material3.SwipeToDismissBoxValue.Settled -> false
+            }
+        },
+        positionalThreshold = { it * 0.35f }
+    )
+    androidx.compose.material3.SwipeToDismissBox(
+        state = dismissState,
+        modifier = modifier,
+        backgroundContent = {
+            val dir = dismissState.dismissDirection
+            val bgColor by animateColorAsState(
+                when (dir) {
+                    androidx.compose.material3.SwipeToDismissBoxValue.StartToEnd -> Mint.copy(alpha = 0.22f)
+                    androidx.compose.material3.SwipeToDismissBoxValue.EndToStart -> Amber.copy(alpha = 0.22f)
+                    else -> Color.Transparent
+                },
+                label = "swipeBg"
+            )
+            val alignment = when (dir) {
+                androidx.compose.material3.SwipeToDismissBoxValue.StartToEnd -> Alignment.CenterStart
+                androidx.compose.material3.SwipeToDismissBoxValue.EndToStart -> Alignment.CenterEnd
+                else -> Alignment.Center
+            }
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .fillMaxHeight()
+                    .clip(RoundedCornerShape(18.dp))
+                    .background(bgColor)
+                    .padding(horizontal = 20.dp),
+                contentAlignment = alignment
+            ) {
+                if (dir == androidx.compose.material3.SwipeToDismissBoxValue.StartToEnd) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Icon(
+                            Icons.Filled.Check,
+                            contentDescription = t(persian, if (done) "باز کردن" else "انجام شد", if (done) "Reopen" else "Complete"),
+                            tint = Mint
+                        )
+                        Text(
+                            t(persian, if (done) "باز کردن" else "انجام شد", if (done) "Reopen" else "Done"),
+                            style = MaterialTheme.typography.labelLarge,
+                            color = Mint,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                } else if (dir == androidx.compose.material3.SwipeToDismissBoxValue.EndToStart) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text(
+                            t(persian, "فردا", "+1 day"),
+                            style = MaterialTheme.typography.labelLarge,
+                            color = Amber,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Icon(
+                            Icons.Outlined.Schedule,
+                            contentDescription = t(persian, "موکول به فردا", "Postpone to tomorrow"),
+                            tint = Amber
+                        )
+                    }
+                }
+            }
+        }
+    ) {
+        content()
     }
 }

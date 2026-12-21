@@ -139,6 +139,7 @@ class AiViewModel(private val container: AppContainer) : ViewModel() {
                 modelIds = f.models.split(',').map { it.trim() }.filter { it.isNotEmpty() }
             )
             refreshModels()
+            _state.update { it.copy(form = it.form.copy(id = id, apiKey = "", hasStoredKey = it.form.hasStoredKey || f.apiKey.isNotBlank())) }
             onDone(id)
         }
     }
@@ -262,6 +263,7 @@ class AiViewModel(private val container: AppContainer) : ViewModel() {
                                 priority = action.priority.coerceIn(0, 3),
                                 dueDate = dueDay,
                                 dueMinutes = minutes,
+                                reminderOffset = if (dueDay != null && minutes != null) 0 else null,
                                 recurrence = action.recurrence.coerceIn(0, 4)
                             )
                         )

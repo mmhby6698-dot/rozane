@@ -20,7 +20,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.outlined.ArrowBack
+import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.FolderOpen
@@ -61,7 +61,6 @@ import ir.roozaneh.app.ui.vm.ProjectsViewModel
 import ir.roozaneh.app.ui.vm.containerViewModel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
-import androidx.compose.runtime.collectAsState
 
 private val palette = listOf(
     0xFF6C5CE7, 0xFF00B894, 0xFFF6B93B, 0xFFE05C5C, 0xFF0984E3, 0xFFE17055, 0xFFA29BFE
@@ -90,7 +89,7 @@ fun ProjectsScreen(
     if (current != null) {
         val projectTasks: List<ir.roozaneh.app.data.local.TaskWithTags> =
             remember(current.id) { container.tasks.observeByProject(current.id) }
-                .collectAsState(initial = emptyList())
+                .collectAsStateWithLifecycle(initialValue = emptyList())
                 .value
         Column(Modifier.fillMaxSize()) {
             Row(
@@ -98,7 +97,7 @@ fun ProjectsScreen(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 IconButton(onClick = { selected = null }) {
-                    Icon(Icons.Outlined.ArrowBack, contentDescription = null)
+                    Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = t(persian, "بازگشت", "Back"))
                 }
                 Box(
                     Modifier
@@ -321,7 +320,7 @@ private fun ProjectCard(
             }
             Box {
                 IconButton(onClick = { menu = true }) {
-                    Icon(Icons.Outlined.MoreVert, contentDescription = null)
+                    Icon(Icons.Outlined.MoreVert, contentDescription = t(persian, "گزینه‌های پروژه", "Project options"))
                 }
                 DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                     DropdownMenuItem(

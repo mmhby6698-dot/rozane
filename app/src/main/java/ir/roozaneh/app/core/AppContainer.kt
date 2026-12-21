@@ -2,6 +2,7 @@ package ir.roozaneh.app.core
 
 import android.content.Context
 import ir.roozaneh.app.core.reminders.ReminderScheduler
+import kotlinx.coroutines.flow.first
 import ir.roozaneh.app.data.local.AppDatabase
 import ir.roozaneh.app.data.repository.AiRepository
 import ir.roozaneh.app.data.repository.BackupRepository
@@ -21,7 +22,7 @@ class AppContainer(context: Context) {
     val secure = SecureStore(context)
     val reminders = ReminderScheduler(context)
 
-    val tasks = TaskRepository(context, database, reminders)
+    val tasks = TaskRepository(context, database, reminders) { settings.settings.first().calendarJalali }
     val projects = ProjectRepository(database)
     val habits = HabitRepository(database, reminders)
     val templates = TemplateRepository(database, tasks)
